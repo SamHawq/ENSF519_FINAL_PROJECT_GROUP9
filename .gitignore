@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+data/
+results_quick/
+results/predictions/
+results_full_log.txt
