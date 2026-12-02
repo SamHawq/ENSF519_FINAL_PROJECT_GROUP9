@@ -9,6 +9,7 @@ RESULTS_DIR = ROOT / "results"
 RUNS_DIR = RESULTS_DIR / "runs"
 PRED_DIR = RESULTS_DIR / "predictions"
 FIG_DIR = RESULTS_DIR / "figures"
+CKPT_DIR = ROOT / "checkpoints"   # trained weights + fitted vocabulary / TF-IDF vectoriser
 
 # Fake Reviews Dataset (Salminen et al., 2022), OSF project tyue9.
 DATASET_URL = "https://osf.io/download/3vds7/"

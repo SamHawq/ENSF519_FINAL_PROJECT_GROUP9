@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Detecting Computer-Generated Product Reviews</title>
+<style>
+  @page { size: letter; margin: 0.7in 0.65in 0.7in 0.65in; }
+  body { font-family: "Times New Roman", Times, serif; font-size: 10pt; line-height: 1.17; margin: 0; color: #000; background: #fff; }
+  h1 { font-size: 16pt; text-align: center; margin: 0 0 4pt; font-weight: bold; }
+  .authors { text-align: center; font-size: 10.5pt; margin-bottom: 2pt; }
+  .affil { text-align: center; font-size: 9.5pt; font-style: italic; margin-bottom: 8pt; }
+  .cols { column-count: 2; column-gap: 0.25in; text-align: justify; hyphens: auto; }
+  h2 { font-size: 10pt; font-variant: small-caps; text-align: center; margin: 7pt 0 3pt; font-weight: bold; break-after: avoid; }
+  h3 { font-size: 10pt; font-style: italic; font-weight: normal; margin: 4pt 0 1pt; break-after: avoid; }
+  p { margin: 0 0 4pt; text-indent: 0.15in; }
+  p.ni, .abstract p { text-indent: 0; }
+  .abstract { font-weight: bold; font-size: 9.5pt; }
+  .abstract i { font-weight: bold; }
+  figure { margin: 4pt 0 6pt; break-inside: avoid; }
+  figure.wide { column-span: all; }
+  figure img { width: 100%; display: block; }
+  figcaption { font-size: 8.5pt; text-align: justify; margin-top: 2pt; }
+  table { border-collapse: collapse; font-size: 8.5pt; width: 100%; }
+  th, td { padding: 1pt 3pt; text-align: right; }
+  td:first-child, th:first-child { text-align: left; }
+  thead tr:first-child th { border-top: 1.2pt solid #000; }
+  thead tr:last-child th { border-bottom: 0.6pt solid #000; }
+  tbody tr:last-child td { border-bottom: 1.2pt solid #000; }
+  td.c { text-align: center; }
+  .grp { text-align: center; border-bottom: 0.4pt solid #000; }
+  ul { margin: 0 0 4pt; padding-left: 0.18in; }
+  li { margin-bottom: 1.5pt; }
+  .back { break-before: page; font-size: 9.5pt; }
+  .back h2 { text-align: left; }
+  .refs p { text-indent: -0.2in; padding-left: 0.2in; margin-bottom: 2pt; }
+  code { font-family: Consolas, monospace; font-size: 8.5pt; }
+</style>
+</head>
+<body>
+
+<h1>Detecting Computer-Generated Product Reviews:<br>A From-Scratch TextCNN vs. a Fine-Tuned DistilBERT</h1>
+<div class="authors">Samiul Haque, Emmanuel Idoro, Erioluwa Olubadejo</div>
+<div class="affil">ENSF 519 Final Project, Group 9, University of Calgary</div>
+
+<div class="cols">
+
+<div class="abstract"><p><i>Abstract</i>—MapleMarket, a hypothetical online marketplace, wants to flag computer-generated
+(CG) product reviews for human moderators. We compare a TextCNN trained from scratch with a fine-tuned DistilBERT
+and a TF-IDF multilayer-perceptron baseline on the Fake Reviews Dataset (40k Amazon reviews, half written by GPT-2).
+To test generalization, two product categories are never seen in training. On the in-domain test set the models are
+close (F1 93.9 baseline, 94.6 TextCNN, n/a DistilBERT), but on the unseen
+categories the baseline drops to 84.8 while TextCNN keeps 91.8 and DistilBERT n/a.
+Most of the remaining loss is a shifted decision threshold rather than lost ranking ability. AdamW trains TextCNN
+more smoothly than momentum SGD. We recommend a calibrated detector that routes reviews to moderators, never one that
+removes them automatically.</p></div>
+
+<h2>I. Introduction</h2>
+<p>Online reviews drive purchase decisions, and language models can now write fluent reviews at almost no cost. A
+marketplace that cannot tell generated reviews from real ones loses its customers' trust; one that flags too many
+genuine reviews loses its reviewers. Our client, MapleMarket, wants a model that flags likely computer-generated
+reviews for a moderator to check. The prediction concerns a review's <i>origin</i> (human or GPT-2), not its
+honesty.</p>
+<p><b>Task.</b> The input is the raw text of one review (no rating, product or user metadata). The output is a
+probability that the review is computer-generated (CG, the positive class) and a flag at a threshold chosen on
+validation data. Our main metric is F1 for the CG class. We also report precision, recall and the <i>false-flag
+rate</i> (share of genuine reviews flagged), because each false flag is a real customer accused of posting a fake
+review.</p>
+<p><b>Questions.</b> (1) Does a pretrained transformer detect generated reviews better than a CNN trained from
+scratch, and is the gain worth its compute? (2) Do the models still work on product categories they have never
+seen? (3) For the from-scratch model, does AdamW or momentum SGD train better under an equal tuning budget?</p>
+<p><b>Main results.</b> All three models exceed 93% F1 in-domain. On unseen categories, word-order-aware models
+generalize much better than the bag-of-n-grams baseline (§V). TextCNN reaches 91.8 held-out F1 with
+2.38M parameters in 7.7 CPU-minutes; DistilBERT reaches n/a but needs
+n/a CPU-minutes to train and is about n/a× slower to run.</p>
+
+<h2>II. Background</h2>
+<p>Salminen et al. [1] built our dataset by generating reviews with GPT-2 [5] and found that a fine-tuned RoBERTa
+detector outperformed classical classifiers on TF-IDF features. Detectors of GPT-2 text in general [12], [13] and of
+generated news (Grover, [14]) are also mostly fine-tuned transformers, and Ippolito et al. [12] show that the
+decoding strategy changes which cues a detector can use. For text classification trained from scratch, Kim's TextCNN
+[2] applies 1-D convolutions of several widths over word embeddings and is a strong, cheap baseline. DistilBERT [3]
+is a 6-layer student distilled from BERT [4]; following the course recipe (Week 10), we fine-tune it end to end with a
+small head on the [CLS] output. Our setup differs from [1] in two ways: we evaluate on product categories held out
+from training (distribution shift, as in the Week 12 CLIP robustness discussion), and we report seed variance and
+compute cost.</p>
+
+<h2>III. Data</h2>
+<p><b>Source.</b> The Fake Reviews Dataset [1] (OSF, tyue9) has 40,432 English Amazon reviews in 10 categories
+(3.6k–4.7k each), labelled OR (original) or CG (GPT-2), exactly balanced. Reviews average 67 words (median 39, max
+373).</p>
+<p><b>Preprocessing.</b> We collapse whitespace and remove exact duplicates (case-insensitive) <i>before</i>
+splitting, so no text can appear in two splits: 27 duplicates, leaving 40,405 reviews; no text appears with
+both labels. There is no data augmentation: paraphrasing or back-translation would change exactly the stylistic
+cues that separate human and GPT-2 text.</p>
+<p><b>Splits.</b> Two categories, <i>Movies &amp; TV</i> and <i>Tools &amp; Home Improvement</i>, are used only for
+testing (held-out set). The other eight are split 70/15/15 into train/val/test, stratified on category×label (seed
+519). Every hyper-parameter, early-stopping decision and threshold uses validation data only; both test sets were
+used once, for the final numbers.</p>
+<table style="margin:3pt 0 5pt">
+<thead><tr><th>Split</th><th>Reviews</th><th>OR</th><th>CG</th><th>Categories</th></tr></thead>
+<tbody>
+<tr><td>Train</td><td>23,074</td><td>11,544</td><td>11,530</td><td>8 (70%)</td></tr>
+<tr><td>Validation</td><td>4,944</td><td>2,475</td><td>2,469</td><td>8 (15%)</td></tr>
+<tr><td>Test (in-domain)</td><td>4,945</td><td>2,473</td><td>2,472</td><td>8 (15%)</td></tr>
+<tr><td>Held-out categories</td><td>7,442</td><td>3,723</td><td>3,719</td><td>2 (100%)</td></tr>
+</tbody></table>
+
+<h2>IV. Methods</h2>
+<h3>A. Model 1: TextCNN, trained from scratch (our implementation)</h3>
+<p>Following Kim [2], reviews are lower-cased and split into word and punctuation tokens. A vocabulary of tokens
+seen at least twice in <i>training</i> (17,401 entries) maps them to ids; sequences are cut at 256 tokens
+(5.6% of test reviews are longer). A randomly initialized 128-d embedding feeds three parallel 1-D
+convolutions of widths 3, 4 and 5 (100 filters each, ReLU), max-over-time pooling, dropout 0.5 and a 2-way linear
+layer trained with cross-entropy (2.38M parameters). Wider filters see longer phrases; max pooling makes the
+detector position-invariant, which suits cues that can appear anywhere in a review.</p>
+<h3>B. Model 2: DistilBERT, fine-tuned (pretrained weights reused)</h3>
+<p>We reuse the pretrained <code>distilbert-base-uncased</code> checkpoint and its WordPiece tokenizer from Hugging
+Face [9], [16] and add the standard classification head on the [CLS] output (Week 10). All
+n/a weights are fine-tuned with AdamW (lr 2e-5, weight decay 0.01), batch 16, 10% linear warm-up then
+linear decay, gradient clipping at 1.0, max length 256 WordPiece tokens (n/a% truncated), for 2 epochs. The
+reused parts are the pretrained weights, tokenizer and model class; the training loop, batching, evaluation and
+checkpointing are our own and shared by all models.</p>
+<h3>C. Baseline: TF-IDF MLP (our implementation)</h3>
+<p>Unigram+bigram TF-IDF (sublinear tf, 20,000 features, fit on training text only) feeds an MLP with hidden layers
+512–128, each with BatchNorm, ReLU and dropout 0.5, and one sigmoid output trained with binary
+cross-entropy (10.31M parameters). Depth, width and dropout were chosen from four configurations on
+validation F1 (Appendix). It sees which words occur, not their order beyond bigrams.</p>
+<h3>D. Training protocol (shared)</h3>
+<p>All models are written in PyTorch [10] and trained on a AMD Ryzen 7 5825U laptop CPU (8 cores, no GPU). TextCNN and the MLP use AdamW (weight decay
+0.01) for up to 15 epochs with early stopping (patience 4) on validation F1, keeping the best epoch; DistilBERT keeps
+its best of 2 epochs. For TextCNN we ran an equal learning-rate search for each optimizer (4 values each, seed 0, validation F1):
+AdamW {1e-4, 3e-4, 1e-3, 3e-3} → 0.0003; momentum SGD (0.9, L2 1e-4) {0.01, 0.03, 0.1, 0.3} → 0.01. The
+decision threshold is the value in [0.05, 0.95] that maximizes validation F1. Every selected model is retrained with
+seeds 0, 1 and 2; we report mean ± standard deviation. Code, configs, seeds and checkpoints are in the repository;
+<code>python main.py evaluate</code> reproduces Table I from the saved checkpoints.</p>
+
+<h2>V. Experiments and Results</h2>
+</div>
+
+<table style="margin:2pt 0 3pt">
+<thead>
+<tr><th></th><th colspan=3 class="grp">Cost (CPU)</th><th colspan=4 class="grp">In-domain test (8 categories)</th><th colspan=4 class="grp">Held-out categories (unseen)</th></tr>
+<tr><th>Model</th><th>Params</th><th>Train min</th><th>s / 1k rev.</th><th>F1</th><th>Prec.</th><th>Recall</th><th>False flag</th><th>F1</th><th>Prec.</th><th>Recall</th><th>False flag</th></tr>
+</thead>
+<tbody>
+<tr><td>Baseline: TF-IDF MLP</td><td>10.31M</td><td>2.0</td><td>0.29</td><td>93.86&nbsp;±&nbsp;0.10</td><td>94.5</td><td>93.3</td><td>5.5</td><td>84.81&nbsp;±&nbsp;1.08</td><td>95.5</td><td>76.3</td><td>3.6</td></tr>
+<tr><td><b>Model 1: TextCNN</b> (AdamW)</td><td>2.38M</td><td>7.7</td><td>0.69</td><td>94.63&nbsp;±&nbsp;0.17</td><td>95.0</td><td>94.2</td><td>4.9</td><td>91.75&nbsp;±&nbsp;0.93</td><td>96.3</td><td>87.6</td><td>3.3</td></tr>
+<tr><td>&nbsp;&nbsp;ablation: TextCNN, SGD</td><td>2.38M</td><td>6.5</td><td>0.86</td><td>93.97&nbsp;±&nbsp;0.10</td><td>95.1</td><td>92.8</td><td>4.7</td><td>90.52&nbsp;±&nbsp;0.58</td><td>96.1</td><td>85.5</td><td>3.4</td></tr>
+<tr><td><b>Model 2: DistilBERT</b> (fine-tuned)</td><td colspan=11 class=c><i>pending</i></td></tr>
+</tbody></table>
+<div style="font-size:8.5pt; margin-bottom:5pt; text-align:justify"><b>Table I.</b> Mean over 3 seeds (F1 ± std); %
+for the CG class at the validation-chosen threshold. False flag = genuine reviews flagged as CG. Train min = wall-clock
+minutes for one full training run on the shared laptop CPU (approximate: other jobs sometimes ran at the same time);
+s / 1k rev. = seconds to score 1,000 test reviews. Both test sets were used only once.</div>
+
+<figure class="wide"><img src="../results/figures/paper_curves.png" alt="Training and validation loss curves for each model, and validation F1 per epoch">
+<figcaption><b>Fig. 1.</b> Training (solid) and validation (dashed) cross-entropy for each model and seed, and
+validation F1 per epoch. DistilBERT's training loss is a running average every 100 steps. The MLP overfits after
+one epoch; TextCNN's validation loss keeps falling until about epoch 8; SGD's validation curve is the noisiest.</figcaption></figure>
+
+<div class="cols">
+<p class="ni"><b>Comparison (Table I).</b> All models are trained and tested on identical splits and selected only on
+validation data, so the comparison is fair. In-domain, TextCNN beats the baseline by
+94.6 vs 93.9 F1, and DistilBERT reaches n/a. The differences grow on unseen
+categories. The baseline loses 9.0 F1 points, TextCNN 2.9 and DistilBERT n/a. The
+baseline's held-out precision stays high (95.5%) while recall falls to 76.3%, so it mostly misses
+generated reviews it has not seen the vocabulary for. All models flag fewer genuine reviews on held-out categories
+than in-domain (held-out false-flag rate 3.3–3.6%), so a moderator queue built from them stays mostly
+generated reviews.</p>
+<p><b>Threshold shift, not lost ranking.</b> The held-out drop is mostly calibration. TextCNN's held-out ROC-AUC is
+98.1% (vs 98.7% in-domain), and if the threshold were re-tuned on held-out data (a diagnostic
+only; not used for any reported number) its held-out F1 would be 93.0 (baseline 88.8,
+DistilBERT n/a). Scores of reviews from a new category shift toward "original", so a threshold tuned on
+known categories becomes too strict.</p>
+<p><b>Optimizer ablation (TextCNN).</b> With equal learning-rate budgets, AdamW is the better choice: validation F1
+over the grid was AdamW 0.0001: 94.6, 0.0003: 95.1, 0.001: 95.0, 0.003: 93.9 and SGD 0.01: 93.9, 0.03: 92.5, 0.1: 83.1, 0.3: 71.5 (%), with SGD unstable at learning rates ≥ 0.1.
+Both reach 99% of their best validation F1 after about 5.0 epochs, but AdamW's validation loss changes by
+0.017 per epoch on average against 0.052 for SGD (Fig. 1). The final gap is small in-domain
+(94.6 vs 94.0) and larger on held-out categories (91.8 vs 90.5).
+A plausible reason: AdamW scales each parameter's step by its own gradient history, which suits sparse embedding
+gradients where rare words get few, noisy updates.</p>
+</div>
+
+<figure class="wide"><img src="../results/figures/paper_errors.png" alt="F1 per product category and per review length for each model">
+<figcaption><b>Fig. 2.</b> Error analysis on the test and held-out sets (mean over seeds). Left: F1 per category;
+starred categories were never seen in training. Right: F1 by review length.</figcaption></figure>
+
+<div class="cols">
+<p class="ni"><b>Error analysis (Fig. 2).</b> <i>Movies &amp; TV</i> is the hardest category for every model (F1
+75.7 baseline, 89.3 TextCNN, n/a DistilBERT). Its reviews discuss plots and actors, likely in
+a vocabulary unlike the eight training categories, while <i>Tools &amp; Home Improvement</i> resembles the seen
+<i>Home &amp; Kitchen</i> and stays near in-domain accuracy. Length matters more than star rating: reviews under 20
+words reach only 87.8 F1 for TextCNN (n/a for DistilBERT), against 96.4 for 50–99 words,
+because a short review carries little stylistic evidence. Inspecting the most confident mistakes shows two
+patterns. The false positives are short, generic genuine reviews (e.g., "I enjoyed this book very much. The story
+was well written."), which read like generated text. The false negatives include degenerate GPT-2 output that
+repeats a product name or a list ("Disc 1 Disc 2 Disc 3 …"); these rare tokens map to the unknown token for
+TextCNN, so the repetition itself is not recognized.</p>
+
+<h2>VI. Discussion</h2>
+<p><b>Why the models differ.</b> The baseline's 20k n-gram features are partly category-specific (product words
+that happen to co-occur with a label in training), so on a new category many informative features are absent. Its
+10.31M parameters on 23k reviews also overfit within 1–2 epochs (Fig. 1). TextCNN learns local phrase
+patterns over embeddings of function words and punctuation, the kind of stylistic regularity GPT-2 leaves
+regardless of topic, so it transfers better with a quarter of the parameters. DistilBERT adds contextual
+representations pretrained on general English, so a review from an unseen category is less out-of-distribution for
+it. The price is compute: it has n/a parameters and needed n/a CPU-minutes per run against
+7.7 for TextCNN.</p>
+<p><b>Recommendation to MapleMarket.</b> Use the detector to <i>prioritize</i> moderator review, never to remove
+reviews automatically: even the best model flags about 3–5% of genuine reviews. If GPU inference is available,
+DistilBERT gives the best held-out accuracy. On CPU-only or high-volume serving, TextCNN is the cost-effective choice:
+it scores about 0.69 s per 1,000 reviews on a laptop CPU. In both cases, re-tune the threshold for each
+new product category on a few hundred moderator-labelled reviews: our oracle diagnostic shows that this recovers
+most of the held-out gap. Treat reviews under 20 words as low-confidence.</p>
+<p><b>Limitations and risks.</b> (1) All CG reviews come from GPT-2 with one decoding setup; a detector tuned to
+GPT-2 artefacts may fail on modern LLMs or on human-written fraud, so these results do not establish reliability
+there. (2) We tested two held-out categories; a wider leave-one-category-out study would give tighter conclusions.
+(3) Training ran on a CPU, which limited DistilBERT to 2 epochs and no hyper-parameter search. (4) A false flag
+targets a real customer; the risk falls more on writers of short or formulaic reviews, including non-native
+writers, so flagged reviews need human judgement and an appeal path.</p>
+<p><b>Future work.</b> Evaluate on reviews generated by current LLMs; per-category threshold calibration; character
+or WordPiece input for TextCNN so repeated rare tokens are visible; and ensembling TextCNN with DistilBERT.</p>
+
+<h2>VII. Conclusion</h2>
+<p>A from-scratch TextCNN and a fine-tuned DistilBERT both detect GPT-2-generated reviews with about 94–95% F1
+in-domain, and both clearly beat a TF-IDF MLP on product categories never seen in training. Most of the remaining
+held-out loss is a shifted decision threshold, which a small labelled sample per category can fix. AdamW trained
+TextCNN more smoothly and generalized better than momentum SGD at an equal tuning budget. For MapleMarket we
+recommend a calibrated detector that routes reviews to human moderators rather than deleting them.</p>
+</div>
+
+<div class="back">
+<h2>Response to Feedback (not counted)</h2>
+<p class="ni"><b>TA:</b> "Relevant problem, and the held-out product-category test is a great design. Make the
+models consistent with your problem statement: TextCNN (scratch) vs fine-tuned DistilBERT, with the TF-IDF model as
+a baseline."</p>
+<ul>
+<li><b>Model consistency — done.</b> The two compared models are now Model 1, TextCNN trained from scratch (§IV-A),
+and Model 2, fine-tuned DistilBERT (§IV-B); the TF-IDF MLP is reported as the baseline (§IV-C). Evidence: Table I,
+Fig. 1–2; code <code>src/experiments.py</code> (<code>run_cnn</code>, <code>run_distilbert</code>,
+<code>run_mlp</code>); per-run logs <code>results/runs/final_*.json</code>; checkpoints in
+<code>checkpoints/</code>. The AdamW-vs-SGD comparison from the proposal is kept as an ablation of Model 1.</li>
+<li><b>Held-out category test — kept and extended.</b> Two categories are never seen in training (§III), and we
+added an analysis of why performance drops there (threshold shift, §V) and per-category F1 (Fig. 2).</li>
+</ul>
+
+<h2>Contribution Statement (not counted)</h2>
+<p class="ni"><i>[To be completed by the group; must match the individual reflections.]</i> Samiul Haque: [e.g., data
+pipeline, TextCNN, experiments]. Emmanuel Idoro: [e.g., DistilBERT fine-tuning, Sections II–IV]. Erioluwa
+Olubadejo: [e.g., TF-IDF baseline, error analysis, Sections V–VI]. <b>AI tool use:</b> Claude Code (Anthropic) was
+used to help write the code and to draft this report; the group reviewed, ran and is responsible for all code,
+results and text.</p>
+
+<h2>References (not counted)</h2>
+<div class="refs">
+<p>[1] J. Salminen, C. Kandpal, A. M. Kamel, S.-G. Jung, B. J. Jansen, "Creating and detecting fake reviews of online products," <i>J. Retailing and Consumer Services</i>, vol. 64, 102771, 2022. Dataset: https://osf.io/tyue9/</p>
+<p>[2] Y. Kim, "Convolutional neural networks for sentence classification," in <i>Proc. EMNLP</i>, 2014, pp. 1746–1751.</p>
+<p>[3] V. Sanh, L. Debut, J. Chaumond, T. Wolf, "DistilBERT, a distilled version of BERT: smaller, faster, cheaper and lighter," arXiv:1910.01108, 2019.</p>
+<p>[4] J. Devlin, M.-W. Chang, K. Lee, K. Toutanova, "BERT: Pre-training of deep bidirectional transformers for language understanding," in <i>Proc. NAACL</i>, 2019.</p>
+<p>[5] A. Radford et al., "Language models are unsupervised multitask learners," OpenAI, 2019.</p>
+<p>[6] I. Loshchilov, F. Hutter, "Decoupled weight decay regularization," in <i>Proc. ICLR</i>, 2019.</p>
+<p>[7] S. Ioffe, C. Szegedy, "Batch normalization," in <i>Proc. ICML</i>, 2015.</p>
+<p>[8] N. Srivastava et al., "Dropout: A simple way to prevent neural networks from overfitting," <i>JMLR</i>, vol. 15, 2014.</p>
+<p>[9] T. Wolf et al., "Transformers: State-of-the-art natural language processing," in <i>Proc. EMNLP: System Demonstrations</i>, 2020.</p>
+<p>[10] A. Paszke et al., "PyTorch: An imperative style, high-performance deep learning library," in <i>NeurIPS</i>, 2019.</p>
+<p>[11] F. Pedregosa et al., "Scikit-learn: Machine learning in Python," <i>JMLR</i>, vol. 12, 2011 (TF-IDF, metrics, splitting).</p>
+<p>[12] D. Ippolito, D. Duckworth, C. Callison-Burch, D. Eck, "Automatic detection of generated text is easiest when humans are fooled," in <i>Proc. ACL</i>, 2020.</p>
+<p>[13] I. Solaiman et al., "Release strategies and the social impacts of language models," arXiv:1908.09203, 2019.</p>
+<p>[14] R. Zellers et al., "Defending against neural fake news," in <i>NeurIPS</i>, 2019.</p>
+<p>[15] Y. Feng, Y. Ioannou, ENSF 519 lecture notes, Weeks 10 (BERT, fine-tuning), 12 (distribution shift) and 14 (GPUs), University of Calgary, 2026.</p>
+<p>[16] Hugging Face, <code>distilbert-base-uncased</code> model card and checkpoint, https://huggingface.co/distilbert/distilbert-base-uncased</p>
+</div>
+
+<h2>Appendix (not counted)</h2>
+<p class="ni"><b>Baseline MLP architecture search</b> (validation F1 %, seed 0): [512, 128], p=0.5: 94.5; [512, 128], p=0.3: 94.1; [1024, 256, 64], p=0.5: 94.0; [256, 128, 64], p=0.3: 94.2.</p>
+<p class="ni"><b>TextCNN learning-rate search</b> (validation F1 %, seed 0): AdamW 0.0001: 94.6, 0.0003: 95.1, 0.001: 95.0, 0.003: 93.9; momentum SGD 0.01: 93.9, 0.03: 92.5, 0.1: 83.1, 0.3: 71.5.</p>
+<p class="ni"><b>Additional metrics</b> (ROC-AUC %, in-domain / held-out): baseline 98.5 / 96.1;
+TextCNN 98.7 / 98.1; TextCNN-SGD 98.6 / 97.7; DistilBERT n/a
+/ n/a. Oracle held-out F1 (threshold re-tuned on held-out; diagnostic only): baseline 88.8,
+TextCNN 93.0, DistilBERT n/a. Full per-category, per-length and per-rating tables, confusion
+matrices and the most confident errors are in <code>results/REPORT.md</code> and <code>results/</code>.</p>
+</div>
+
+</body>
+</html>

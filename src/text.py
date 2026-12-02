@@ -44,17 +44,21 @@ class Vocab:
 class SequenceBatches:
     """Iterable of (padded token-ID tensor, label tensor) batches with per-batch dynamic padding."""
 
-    def __init__(self, seqs, labels, batch_size: int, shuffle: bool, min_len: int = 5, seed: int = 0):
+    def __init__(self, seqs, labels, batch_size: int, shuffle: bool, min_len: int = 5, seed: int = 0,
+                 sort_by_length: bool = False):
         self.seqs, self.labels = seqs, np.asarray(labels)
         self.batch_size, self.shuffle, self.min_len = batch_size, shuffle, min_len
         self.rng = np.random.default_rng(seed)
+        # Evaluation only: visit examples shortest-first (much less padding). Outputs then come back in
+        # `self.order`; callers that need the original order must invert it (see experiments._finish_run).
+        self.order = np.argsort([len(s) for s in seqs], kind="stable") if sort_by_length else None
 
     def __len__(self):
         return (len(self.seqs) + self.batch_size - 1) // self.batch_size
 
     def _batches(self):
         if not self.shuffle:
-            idx = np.arange(len(self.seqs))
+            idx = self.order if self.order is not None else np.arange(len(self.seqs))
             return [idx[s:s + self.batch_size] for s in range(0, len(idx), self.batch_size)]
         # Bucketed shuffling: sort random pools of ~50 batches by length so each batch needs little
         # padding (much faster on CPU), then shuffle the order of the batches.

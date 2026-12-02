@@ -23,17 +23,19 @@ Train/val/test is a 70/15/15 split of the other eight categories, stratified on 
 
 | Model | Seeds | Accuracy | Precision | Recall | F1 | ROC AUC | False flag rate |
 |---|---|---|---|---|---|---|---|
-| MLP (TF-IDF) | 3 | 93.90 ± 0.10 | 94.45 ± 0.69 | 93.28 ± 0.70 | 93.86 ± 0.10 | 98.52 ± 0.07 | 5.49 ± 0.76 |
-| TextCNN + AdamW | 3 | 94.65 ± 0.19 | 95.01 ± 0.61 | 94.24 ± 0.28 | 94.63 ± 0.17 | 98.74 ± 0.04 | 4.95 ± 0.65 |
-| TextCNN + SGD-momentum | 3 | 94.04 ± 0.13 | 95.14 ± 0.69 | 92.83 ± 0.53 | 93.97 ± 0.10 | 98.56 ± 0.05 | 4.74 ± 0.74 |
+| Baseline: TF-IDF MLP | 3 | 93.90 ± 0.10 | 94.45 ± 0.69 | 93.28 ± 0.70 | 93.86 ± 0.10 | 98.52 ± 0.07 | 5.49 ± 0.76 |
+| Model 1: TextCNN + AdamW | 3 | 94.65 ± 0.19 | 95.01 ± 0.61 | 94.24 ± 0.28 | 94.63 ± 0.17 | 98.74 ± 0.04 | 4.95 ± 0.65 |
+| TextCNN + SGD-momentum (ablation) | 3 | 94.04 ± 0.13 | 95.14 ± 0.69 | 92.83 ± 0.53 | 93.97 ± 0.10 | 98.56 ± 0.05 | 4.74 ± 0.74 |
+| Model 2: DistilBERT (fine-tuned) | 1 | 97.67 ± 0.00 | 97.20 ± 0.00 | 98.18 ± 0.00 | 97.69 ± 0.00 | 99.71 ± 0.00 | 2.83 ± 0.00 |
 
 ### Held-out categories
 
 | Model | Seeds | Accuracy | Precision | Recall | F1 | ROC AUC | False flag rate |
 |---|---|---|---|---|---|---|---|
-| MLP (TF-IDF) | 3 | 86.35 ± 0.82 | 95.48 ± 0.20 | 76.30 ± 1.82 | 84.81 ± 1.08 | 96.05 ± 0.21 | 3.61 ± 0.23 |
-| TextCNN + AdamW | 3 | 92.14 ± 0.78 | 96.32 ± 0.46 | 87.62 ± 2.07 | 91.75 ± 0.93 | 98.14 ± 0.09 | 3.35 ± 0.51 |
-| TextCNN + SGD-momentum | 3 | 91.05 ± 0.46 | 96.13 ± 0.58 | 85.54 ± 1.42 | 90.52 ± 0.58 | 97.75 ± 0.03 | 3.45 ± 0.59 |
+| Baseline: TF-IDF MLP | 3 | 86.35 ± 0.82 | 95.48 ± 0.20 | 76.30 ± 1.82 | 84.81 ± 1.08 | 96.05 ± 0.21 | 3.61 ± 0.23 |
+| Model 1: TextCNN + AdamW | 3 | 92.14 ± 0.78 | 96.32 ± 0.46 | 87.62 ± 2.07 | 91.75 ± 0.93 | 98.14 ± 0.09 | 3.35 ± 0.51 |
+| TextCNN + SGD-momentum (ablation) | 3 | 91.05 ± 0.46 | 96.13 ± 0.58 | 85.54 ± 1.42 | 90.52 ± 0.58 | 97.75 ± 0.03 | 3.45 ± 0.59 |
+| Model 2: DistilBERT (fine-tuned) | 1 | 97.49 ± 0.00 | 97.91 ± 0.00 | 97.04 ± 0.00 | 97.47 ± 0.00 | 99.72 ± 0.00 | 2.07 ± 0.00 |
 
 *False flag rate* = share of genuine (OR) reviews flagged as CG = 1 − specificity; this is the error that damages customer trust.
 
@@ -41,9 +43,10 @@ Train/val/test is a 70/15/15 split of the other eight categories, stratified on 
 
 | Model | Test F1 | Held-out F1 | Gap (pts) |
 |---|---|---|---|
-| MLP (TF-IDF) | 93.86 | 84.81 | +9.05 |
-| TextCNN + AdamW | 94.63 | 91.75 | +2.87 |
-| TextCNN + SGD-momentum | 93.97 | 90.52 | +3.45 |
+| Baseline: TF-IDF MLP | 93.86 | 84.81 | +9.05 |
+| Model 1: TextCNN + AdamW | 94.63 | 91.75 | +2.87 |
+| TextCNN + SGD-momentum (ablation) | 93.97 | 90.52 | +3.45 |
+| Model 2: DistilBERT (fine-tuned) | 97.69 | 97.47 | +0.21 |
 
 ![F1 comparison](figures/f1_comparison.png)
 
@@ -53,16 +56,17 @@ Device: `cpu`.
 
 | Model | Trainable params | Train time (s) | Best epoch | Inference (ms / 1000 reviews) |
 |---|---|---|---|---|
-| MLP (TF-IDF) | 10,307,585 | 128.5 ± 16.4 | 1.7 | 330 |
-| TextCNN + AdamW | 2,381,830 | 519.6 ± 68.5 | 11.3 | 830 |
-| TextCNN + SGD-momentum | 2,381,830 | 392.4 ± 77.3 | 10.0 | 855 |
+| Baseline: TF-IDF MLP | 10,307,585 | 94.5 ± 13.0 | 1.7 | 214 |
+| Model 1: TextCNN + AdamW | 2,381,830 | 364.6 ± 109.9 | 11.3 | 541 |
+| TextCNN + SGD-momentum (ablation) | 2,381,830 | 344.1 ± 181.9 | 10.0 | 561 |
+| Model 2: DistilBERT (fine-tuned) | 66,955,010 | 8081.6 ± 0.0 | 2.0 | 33656 |
 
 ## Optimiser comparison on TextCNN (AdamW vs momentum SGD)
 
 Each optimiser received the same learning-rate search budget (4 values, seed 0, validation F1).
 
-- **TextCNN + AdamW**: 0.0001 → 94.61, 0.0003 → 95.09, 0.001 → 95.04, 0.003 → 93.92. Selected lr = 0.0003.
-- **TextCNN + SGD-momentum**: 0.01 → 93.90, 0.03 → 92.50, 0.1 → 83.09, 0.3 → 71.50. Selected lr = 0.01.
+- **Model 1: TextCNN + AdamW**: 0.0001 → 94.61, 0.0003 → 95.09, 0.001 → 95.04, 0.003 → 93.92. Selected lr = 0.0003.
+- **TextCNN + SGD-momentum (ablation)**: 0.01 → 93.90, 0.03 → 92.50, 0.1 → 83.09, 0.3 → 71.50. Selected lr = 0.01.
 
 | | AdamW | SGD-momentum |
 |---|---|---|
@@ -90,7 +94,7 @@ Selected: [512, 128], dropout 0.5.
 
 ## Error analysis (test + held-out, averaged over seeds)
 
-### MLP (TF-IDF)
+### Baseline: TF-IDF MLP
 
 **By category**
 
@@ -128,7 +132,7 @@ Selected: [512, 128], dropout 0.5.
 
 Most confident mistakes: `results/errors_mlp.csv`.
 
-### TextCNN + AdamW
+### Model 1: TextCNN + AdamW
 
 **By category**
 
@@ -166,7 +170,7 @@ Most confident mistakes: `results/errors_mlp.csv`.
 
 Most confident mistakes: `results/errors_cnn_adamw.csv`.
 
-### TextCNN + SGD-momentum
+### TextCNN + SGD-momentum (ablation)
 
 **By category**
 
@@ -203,6 +207,44 @@ Most confident mistakes: `results/errors_cnn_adamw.csv`.
 | 5 | 7521 | 91.77 | 91.49 |
 
 Most confident mistakes: `results/errors_cnn_sgd.csv`.
+
+### Model 2: DistilBERT (fine-tuned)
+
+**By category**
+
+| category | n | accuracy | f1 |
+|---|---|---|---|
+| Books_5 | 656 | 97.10 | 97.08 |
+| Clothing_Shoes_and_Jewelry_5 | 576 | 97.22 | 97.24 |
+| Movies_and_TV_5 (held out) | 3585 | 97.43 | 97.41 |
+| Tools_and_Home_Improvement_5 (held out) | 3857 | 97.54 | 97.53 |
+| Electronics_5 | 598 | 97.66 | 97.67 |
+| Toys_and_Games_5 | 567 | 97.71 | 97.72 |
+| Pet_Supplies_5 | 638 | 97.81 | 97.82 |
+| Kindle_Store_5 | 710 | 97.89 | 97.91 |
+| Sports_and_Outdoors_5 | 592 | 97.97 | 97.99 |
+| Home_and_Kitchen_5 | 608 | 98.03 | 98.04 |
+
+**By review length**
+
+| length_bucket | n | accuracy | f1 |
+|---|---|---|---|
+| <20 words | 2865 | 93.44 | 94.49 |
+| 20-49 | 4434 | 97.81 | 97.71 |
+| 50-99 | 2372 | 99.58 | 99.56 |
+| 100+ | 2716 | 99.74 | 99.72 |
+
+**By star rating**
+
+| rating | n | accuracy | f1 |
+|---|---|---|---|
+| 1 | 695 | 98.13 | 98.06 |
+| 2 | 615 | 98.21 | 98.04 |
+| 3 | 1135 | 97.36 | 97.51 |
+| 4 | 2421 | 97.77 | 97.73 |
+| 5 | 7521 | 97.42 | 97.43 |
+
+Most confident mistakes: `results/errors_distilbert.csv`.
 
 ![Confusion matrices](figures/confusion_matrices.png)
 

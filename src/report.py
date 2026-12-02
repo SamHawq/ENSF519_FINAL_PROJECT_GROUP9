@@ -13,8 +13,9 @@ from sklearn.metrics import f1_score  # noqa: E402
 
 from . import config  # noqa: E402
 
-MODEL_NAMES = {"mlp": "MLP (TF-IDF)", "cnn_adamw": "TextCNN + AdamW", "cnn_sgd": "TextCNN + SGD-momentum",
-               "distilbert": "DistilBERT (pretrained)"}
+MODEL_NAMES = {"mlp": "Baseline: TF-IDF MLP", "cnn_adamw": "Model 1: TextCNN + AdamW",
+               "cnn_sgd": "TextCNN + SGD-momentum (ablation)", "distilbert": "Model 2: DistilBERT (fine-tuned)"}
+SHORT = {"mlp": "TF-IDF MLP", "cnn_adamw": "TextCNN-AdamW", "cnn_sgd": "TextCNN-SGD", "distilbert": "DistilBERT"}
 ORDER = ["mlp", "cnn_adamw", "cnn_sgd", "distilbert"]
 METRICS = ["accuracy", "precision", "recall", "f1", "roc_auc", "false_flag_rate"]
 METRIC_LABELS = {"accuracy": "Accuracy", "precision": "Precision", "recall": "Recall", "f1": "F1",
@@ -144,6 +145,69 @@ def plot_confusions(runs):
     return _savefig(fig, "confusion_matrices.png")
 
 
+def plot_paper_figures(runs, ea):
+    """Compact figures sized for the 4-page group report (paper/)."""
+    plt.rcParams.update({"font.size": 8})
+    types = [m for m in ("mlp", "cnn_adamw", "cnn_sgd", "distilbert") if any(r["model_type"] == m for r in runs)]
+    fig, axes = plt.subplots(1, len(types) + 1, figsize=(7.2, 1.85))
+    for ax, mt in zip(axes, types):
+        for i, r in enumerate(sorted((r for r in runs if r["model_type"] == mt), key=lambda r: r["seed"])):
+            h = r["history"]
+            ep = np.arange(1, len(h["train_loss"]) + 1)
+            if h.get("step_loss"):  # DistilBERT: few epochs, so plot the running loss within each epoch
+                ax.plot(h["step_epoch"], h["step_loss"], "-", color=COLORS[mt], lw=0.8,
+                        label="train" if i == 0 else None)
+                ax.plot(ep, h["val_loss"], "o--", color="0.35", lw=1, ms=3, label="val" if i == 0 else None)
+            else:
+                ax.plot(ep, h["train_loss"], "-", color=COLORS[mt], lw=1, label="train" if i == 0 else None)
+                ax.plot(ep, h["val_loss"], "--", color="0.35", lw=1, label="val" if i == 0 else None)
+        ax.set_title(SHORT[mt], fontsize=8)
+        ax.set_xlabel("epoch")
+        ax.set_ylim(bottom=0)
+        ax.legend(fontsize=6, frameon=False)
+    axes[0].set_ylabel("loss")
+    ax = axes[-1]
+    for mt in types:
+        for i, r in enumerate(r for r in runs if r["model_type"] == mt):
+            ax.plot(np.arange(1, len(r["history"]["val_f1"]) + 1), r["history"]["val_f1"], color=COLORS[mt],
+                    lw=1, alpha=0.85, marker="o" if mt == "distilbert" else None, ms=3,
+                    label=SHORT[mt] if i == 0 else None)
+    ax.set_xlabel("epoch")
+    ax.set_title("val F1 (thr. 0.5)", fontsize=8)
+    ax.legend(fontsize=6, frameon=False)
+    _savefig(fig, "paper_curves.png")
+
+    fig, axes = plt.subplots(1, 2, figsize=(7.2, 1.9), gridspec_kw={"width_ratios": [2.2, 1]})
+    cats = ea[types[0]]["category"].sort_values("category")["category"].tolist()
+    x = np.arange(len(cats))
+    w = 0.8 / len(types)
+    for j, mt in enumerate(types):
+        c = ea[mt]["category"].set_index("category").loc[cats]
+        axes[0].bar(x + (j - (len(types) - 1) / 2) * w, c["f1"], w, color=COLORS[mt],
+                    label=SHORT[mt])
+    labels = [k.replace("_5", "").replace("_and_", "&").replace("Tools&Home_Improvement", "Tools*")
+              .replace("Movies&TV", "Movies&TV*").replace("Clothing_Shoes&Jewelry", "Clothing")
+              .replace("Sports&Outdoors", "Sports").replace("Home&Kitchen", "Home&Kitch.")
+              .replace("Toys&Games", "Toys").replace("Pet_Supplies", "Pets").replace("Kindle_Store", "Kindle")
+              for k in cats]
+    axes[0].set_xticks(x, labels, rotation=30, ha="right", fontsize=6.5)
+    lo = min(min(ea[mt]["category"]["f1"].min(), ea[mt]["length"]["f1"].min()) for mt in types)
+    lo = max(0.0, np.floor((lo - 0.02) * 20) / 20)
+    axes[0].set(ylim=(lo, 1.0), ylabel="F1 (CG)")
+    axes[0].set_title("F1 by category (* = held out)", fontsize=8, pad=14)
+    axes[0].legend(fontsize=6, frameon=False, ncol=len(types), loc="lower center",
+                   bbox_to_anchor=(0.5, 0.98), handlelength=1, columnspacing=1)
+    xl = np.arange(len(LENGTH_ORDER))
+    for j, mt in enumerate(types):
+        lf = ea[mt]["length"].set_index("length_bucket").reindex(LENGTH_ORDER)
+        axes[1].plot(xl, lf["f1"], "o-", color=COLORS[mt], ms=3, lw=1)
+    axes[1].set_xticks(xl, ["<20", "20-49", "50-99", "100+"], fontsize=6.5)
+    axes[1].set(ylim=(lo, 1.0), xlabel="review length (words)")
+    axes[1].set_title("F1 by length", fontsize=8, pad=14)
+    _savefig(fig, "paper_errors.png")
+    plt.rcParams.update(plt.rcParamsDefault)
+
+
 # ---- error analysis -----------------------------------------------------------------------------
 def _pred_frame(mt, runs):
     frames = []
@@ -248,6 +312,7 @@ def build_report() -> str:
         "cm": plot_confusions(runs),
     }
     ea = error_analysis(runs)
+    plot_paper_figures(runs, ea)
     quick = any(r.get("quick") for r in runs)
 
     L = ["# Detecting Computer-Generated Product Reviews: Results", ""]
