@@ -429,6 +429,10 @@ def build_report() -> str:
           "- The MLP sees TF-IDF features only, so word order beyond bigrams is discarded.",
           "- Labels describe review origin, not honesty; flagged reviews should go to human moderators.", ""]
 
+    contributions = config.ROOT / "paper" / "contribution_statement.md"
+    if contributions.exists():
+        L += [contributions.read_text(encoding="utf-8").strip(), ""]
+
     md = "\n".join(L)
     (config.RESULTS_DIR / "REPORT.md").write_text(md, encoding="utf-8")
     print(f"Wrote {config.RESULTS_DIR / 'REPORT.md'}")
