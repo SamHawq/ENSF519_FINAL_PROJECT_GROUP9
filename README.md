@@ -8,7 +8,8 @@ moderators can check them. This repository implements the experiments in
 scratch, Model 2 is a fine-tuned DistilBERT, and the TF-IDF MLP is the baseline.** A prediction says
 where a review came from (human or GPT-2). It says nothing about whether the review is honest.
 
-The group report is `paper/ENSF519_Group9_Report.pdf`, built from the results by
+The group report is `paper/ENSF519_Group9_Report.pdf`. Its text is in `paper/report.md` (numbers are
+`{{name}}` placeholders filled in from `results/`); rebuild it with
 `python paper/build_paper.py`.
 
 ## What is implemented
@@ -45,7 +46,7 @@ src/metrics.py          accuracy / precision / recall / F1 / ROC-AUC, validation
 src/experiments.py      searches, optimiser comparison, final multi-seed runs, checkpoint saving
 src/evaluate.py         re-scores saved checkpoints without training
 src/report.py           tables, figures, error analysis -> results/REPORT.md
-paper/                  group report: template, build script, PDF
+paper/                  group report: report.md (text), report_style.css (layout), build script, PDF
 data/                   the dataset CSV (15 MB) and the exact splits used (data/splits/)
 checkpoints/            trained weights for all final runs (DistilBERT in fp16, ~134 MB each),
                         fitted vocabulary / TF-IDF vectoriser, DistilBERT tokenizer

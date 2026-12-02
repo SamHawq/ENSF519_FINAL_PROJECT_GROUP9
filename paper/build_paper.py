@@ -1,10 +1,11 @@
 """Build the group report PDF from the saved results.
 
     python paper/build_paper.py          # -> paper/report.html and paper/ENSF519_Group9_Report.pdf
+    python paper/build_paper.py --keys   # list every {{name}} that can be used in report.md
 
-Every number in the report is filled in from results/ (summary.csv, run JSONs, predictions), so the
-report cannot drift from the code. Placeholders in report_template.html look like {{key}}; a model
-that has not been run yet shows "n/a".
+The text lives in paper/report.md (Markdown) and the layout in paper/report_style.css. Numbers are
+written as {{name}} placeholders and filled in from results/ (summary.csv, run JSONs, predictions), so
+the report cannot drift from the code; a model that has not been run yet shows "n/a".
 """
 from __future__ import annotations
 
@@ -131,29 +132,130 @@ def results_rows(v) -> str:
     return "\n".join(rows)
 
 
+def results_table(v, caption_html: str) -> str:
+    return (f'<table><thead><tr><th></th><th colspan=3 class="grp">Cost ({v.get("hw_short", "")})</th>'
+            '<th colspan=4 class="grp">In-domain test (8 categories)</th>'
+            '<th colspan=4 class="grp">Held-out categories (unseen)</th></tr>'
+            '<tr><th>Model</th><th>Params</th><th>Train min</th><th>s / 1k rev.</th><th>F1</th><th>Prec.</th>'
+            '<th>Recall</th><th>False flag</th><th>F1</th><th>Prec.</th><th>Recall</th><th>False flag</th></tr>'
+            f'</thead><tbody>{results_rows(v)}</tbody></table>\n<div class="tcap">{caption_html}</div>')
+
+
+# ---------------------------------------------------------------------------------------------------
+# paper/report.md -> HTML.  See the comment at the top of report.md for the syntax.
+MARKER = re.compile(r"^\[\[(\w+)(?:[ \t]+([^\s:\]]+))?(?::\s*(.*?))?\]\]\s*$", re.M | re.S)
+ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"]
+
+
+def md(text: str, inline: bool = False) -> str:
+    import markdown
+    h = markdown.markdown(text, extensions=["tables"])
+    if inline:
+        h = re.sub(r"^<p>(.*)</p>$", r"\1", h.strip(), flags=re.S)
+    return h
+
+
+def render(src: str, v: dict, body_only: bool = False) -> str:
+    front = {}
+    m = re.match(r"^---\s*\n(.*?)\n---\s*\n", src, re.S)
+    if m:
+        for line in m.group(1).splitlines():
+            key, _, val = line.partition(":")
+            front[key.strip()] = val.strip()
+        src = src[m.end():]
+    src = re.sub(r"<!--.*?-->", "", src, flags=re.S)
+    src = re.sub(r"{{(\w+)}}", lambda mm: str(v.get(mm.group(1), "n/a")), src)
+    main, _, back = src.partition("[[BACK_MATTER]]")
+
+    abstract = ""
+    am = re.search(r"^## Abstract[ \t]*\n(.*?)(?=^## |\Z)", main, re.S | re.M)
+    if am:
+        abstract = f'<div class="abstract">{md("*Abstract*—" + am.group(1).strip())}</div>'
+        main = main[:am.start()] + main[am.end():]
+
+    body, cols = [], [abstract]
+    figno = tabno = 0
+
+    def flush():
+        if "".join(cols).strip():
+            body.append('<div class="cols">' + "".join(cols) + "</div>")
+        cols.clear()
+
+    pos = 0
+    for mm in MARKER.finditer(main):
+        cols.append(md(main[pos:mm.start()]))
+        pos = mm.end()
+        kind, arg, cap = mm.group(1), mm.group(2), " ".join((mm.group(3) or "").split())
+        flush()
+        if kind == "TABLE_RESULTS":
+            body.append(results_table(v, f"<b>Table {ROMAN[tabno]}.</b> " + md(cap, inline=True)))
+            tabno += 1
+        elif kind == "FIGURE":
+            figno += 1
+            img = (ROOT / "results" / "figures" / arg)
+            if not img.exists():
+                print(f"WARNING: figure not found: {img}")
+            body.append(f'<figure class="wide"><img src="../results/figures/{arg}" alt="Figure {figno}">'
+                        f'<figcaption><b>Fig. {figno}.</b> {md(cap, inline=True)}</figcaption></figure>')
+        else:
+            sys.exit(f"report.md: unknown marker [[{kind}]] (use TABLE_RESULTS, FIGURE or BACK_MATTER)")
+    cols.append(md(main[pos:]))
+    flush()
+
+    html_back = ""
+    if back.strip() and not body_only:
+        html_back = '<div class="back">' + re.sub(r"<p>(\[\d+\])", r'<p class="ref">\1', md(back)) + "</div>"
+    title = front.get("title", "Report") + (f"<br>{front['subtitle']}" if front.get("subtitle") else "")
+    css = (PAPER / "report_style.css").read_text(encoding="utf-8")
+    return (f'<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
+            f'<title>{front.get("title", "Report").rstrip(":")}</title>\n<style>\n{css}</style>\n</head>\n<body>\n'
+            f'<h1>{title}</h1>\n<div class="authors">{front.get("authors", "")}</div>\n'
+            f'<div class="affil">{front.get("affiliation", "")}</div>\n'
+            + "\n".join(body) + "\n" + html_back + "\n</body>\n</html>\n")
+
+
+def print_pdf(html_path: Path, pdf: Path) -> bool:
+    exe = next((e for e in EDGE if Path(e).exists()), None)
+    if not exe:
+        return False
+    pdf.unlink(missing_ok=True)
+    subprocess.run([exe, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
+                    f"--print-to-pdf={pdf}", html_path.resolve().as_uri()], check=True, capture_output=True)
+    for _ in range(60):  # the browser can return before the file is written
+        if pdf.exists() and pdf.stat().st_size > 0:
+            return True
+        time.sleep(1)
+    return pdf.exists()
+
+
+def count_pages(pdf: Path) -> int:
+    return len(re.findall(rb"/Type\s*/Page[^s]", pdf.read_bytes()))
+
+
 def build():
     v = collect()
-    v["results_rows"] = results_rows(v)
-    html = (PAPER / "report_template.html").read_text(encoding="utf-8")
-    missing = sorted(set(re.findall(r"{{(\w+)}}", html)) - set(v))
-    html = re.sub(r"{{(\w+)}}", lambda m: str(v.get(m.group(1), "n/a")), html)
+    if "--keys" in sys.argv:
+        for k in sorted(v):
+            print(f"{{{{{k}}}}}  =  {v[k]}")
+        return
+    src = (PAPER / "report.md").read_text(encoding="utf-8")
+    missing = sorted(set(re.findall(r"{{(\w+)}}", re.sub(r"<!--.*?-->", "", src, flags=re.S))) - set(v))
     out = PAPER / "report.html"
-    out.write_text(html, encoding="utf-8")
+    out.write_text(render(src, v), encoding="utf-8")
     pdf = PAPER / "ENSF519_Group9_Report.pdf"
-    exe = next((e for e in EDGE if Path(e).exists()), None)
-    if exe:
-        pdf.unlink(missing_ok=True)
-        subprocess.run([exe, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
-                        f"--print-to-pdf={pdf}", out.resolve().as_uri()], check=True, capture_output=True)
-        for _ in range(60):  # the browser can return before the file is written
-            if pdf.exists() and pdf.stat().st_size > 0:
-                break
-            time.sleep(1)
-        print(f"Wrote {pdf}")
+    if print_pdf(out, pdf):
+        # print the main body alone to count its pages (the back matter is not counted)
+        tmp_html, tmp_pdf = PAPER / "_body_only.html", PAPER / "_body_only.pdf"
+        tmp_html.write_text(render(src, v, body_only=True), encoding="utf-8")
+        body_pages = count_pages(tmp_pdf) if print_pdf(tmp_html, tmp_pdf) else None
+        tmp_html.unlink(missing_ok=True)
+        tmp_pdf.unlink(missing_ok=True)
+        print(f"Wrote {pdf}: {count_pages(pdf)} pages, main body {body_pages} "
+              f"{'(OK, limit 4)' if body_pages and body_pages <= 4 else '(OVER the 4-page limit!)'}")
     else:
         print(f"Wrote {out} (open it in a browser and print to PDF)")
     if missing:
-        print("not yet available (shown as n/a):", ", ".join(missing))
+        print("unknown or not-yet-available {{names}} (shown as n/a):", ", ".join(missing))
 
 
 if __name__ == "__main__":

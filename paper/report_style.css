@@ -1,0 +1,33 @@
+/* Layout of the group report (IEEE-like two-column, 10 pt Times, US letter). Used by paper/build_paper.py. */
+@page { size: letter; margin: 0.7in 0.65in 0.7in 0.65in; }
+body { font-family: "Times New Roman", Times, serif; font-size: 10pt; line-height: 1.17; margin: 0; color: #000; background: #fff; }
+h1 { font-size: 16pt; text-align: center; margin: 0 0 4pt; font-weight: bold; }
+.authors { text-align: center; font-size: 10.5pt; margin-bottom: 2pt; }
+.affil { text-align: center; font-size: 9.5pt; font-style: italic; margin-bottom: 8pt; }
+.cols { column-count: 2; column-gap: 0.25in; text-align: justify; hyphens: auto; }
+h2 { font-size: 10pt; font-variant: small-caps; text-align: center; margin: 7pt 0 3pt; font-weight: bold; break-after: avoid; }
+h3 { font-size: 10pt; font-style: italic; font-weight: normal; margin: 4pt 0 1pt; break-after: avoid; }
+p { margin: 0 0 4pt; text-indent: 0.15in; }
+.cols > p:first-child, .abstract p, .back p { text-indent: 0; }
+.abstract { font-weight: bold; font-size: 9.5pt; }
+.abstract i { font-weight: bold; }
+figure { margin: 4pt 0 6pt; break-inside: avoid; }
+figure.wide { column-span: all; }
+figure img { width: 100%; display: block; }
+figcaption, .tcap { font-size: 8.5pt; text-align: justify; margin-top: 2pt; }
+.tcap { margin: 0 0 5pt; }
+table { border-collapse: collapse; font-size: 8.5pt; width: 100%; margin: 3pt 0 5pt; break-inside: avoid; }
+th, td { padding: 1pt 3pt; text-align: right; }
+td:first-child, th:first-child { text-align: left !important; }
+thead tr:first-child th { border-top: 1.2pt solid #000; }
+thead tr:last-child th { border-bottom: 0.6pt solid #000; }
+tbody tr:last-child td { border-bottom: 1.2pt solid #000; }
+td.c { text-align: center; }
+.grp { text-align: center; border-bottom: 0.4pt solid #000; }
+ul { margin: 0 0 4pt; padding-left: 0.18in; }
+li { margin-bottom: 1.5pt; }
+li p { text-indent: 0; margin: 0; }
+.back { break-before: page; font-size: 9.5pt; }
+.back h2 { text-align: left; }
+p.ref { text-indent: -0.2in; padding-left: 0.2in; margin-bottom: 2pt; }
+code { font-family: Consolas, monospace; font-size: 8.5pt; }
