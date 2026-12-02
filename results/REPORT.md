@@ -23,19 +23,19 @@ Train/val/test is a 70/15/15 split of the other eight categories, stratified on 
 
 | Model | Seeds | Accuracy | Precision | Recall | F1 | ROC AUC | False flag rate |
 |---|---|---|---|---|---|---|---|
-| Baseline: TF-IDF MLP | 3 | 93.90 ± 0.10 | 94.45 ± 0.69 | 93.28 ± 0.70 | 93.86 ± 0.10 | 98.52 ± 0.07 | 5.49 ± 0.76 |
-| Model 1: TextCNN + AdamW | 3 | 94.65 ± 0.19 | 95.01 ± 0.61 | 94.24 ± 0.28 | 94.63 ± 0.17 | 98.74 ± 0.04 | 4.95 ± 0.65 |
-| TextCNN + SGD-momentum (ablation) | 3 | 94.04 ± 0.13 | 95.14 ± 0.69 | 92.83 ± 0.53 | 93.97 ± 0.10 | 98.56 ± 0.05 | 4.74 ± 0.74 |
-| Model 2: DistilBERT (fine-tuned) | 1 | 97.67 ± 0.00 | 97.20 ± 0.00 | 98.18 ± 0.00 | 97.69 ± 0.00 | 99.71 ± 0.00 | 2.83 ± 0.00 |
+| Baseline: TF-IDF MLP | 3 | 93.51 ± 0.20 | 93.77 ± 0.72 | 93.22 ± 0.57 | 93.49 ± 0.17 | 98.49 ± 0.11 | 6.20 ± 0.79 |
+| Model 1: TextCNN + AdamW | 3 | 94.59 ± 0.17 | 95.04 ± 0.30 | 94.08 ± 0.45 | 94.56 ± 0.18 | 98.72 ± 0.03 | 4.91 ± 0.33 |
+| TextCNN + SGD-momentum (ablation) | 3 | 94.55 ± 0.36 | 95.54 ± 0.63 | 93.47 ± 0.82 | 94.49 ± 0.37 | 98.74 ± 0.05 | 4.37 ± 0.66 |
+| Model 2: DistilBERT (fine-tuned) | 3 | 97.37 ± 0.35 | 96.78 ± 1.20 | 98.02 ± 0.77 | 97.39 ± 0.33 | 99.70 ± 0.04 | 3.28 ± 1.30 |
 
 ### Held-out categories
 
 | Model | Seeds | Accuracy | Precision | Recall | F1 | ROC AUC | False flag rate |
 |---|---|---|---|---|---|---|---|
-| Baseline: TF-IDF MLP | 3 | 86.35 ± 0.82 | 95.48 ± 0.20 | 76.30 ± 1.82 | 84.81 ± 1.08 | 96.05 ± 0.21 | 3.61 ± 0.23 |
-| Model 1: TextCNN + AdamW | 3 | 92.14 ± 0.78 | 96.32 ± 0.46 | 87.62 ± 2.07 | 91.75 ± 0.93 | 98.14 ± 0.09 | 3.35 ± 0.51 |
-| TextCNN + SGD-momentum (ablation) | 3 | 91.05 ± 0.46 | 96.13 ± 0.58 | 85.54 ± 1.42 | 90.52 ± 0.58 | 97.75 ± 0.03 | 3.45 ± 0.59 |
-| Model 2: DistilBERT (fine-tuned) | 1 | 97.49 ± 0.00 | 97.91 ± 0.00 | 97.04 ± 0.00 | 97.47 ± 0.00 | 99.72 ± 0.00 | 2.07 ± 0.00 |
+| Baseline: TF-IDF MLP | 3 | 86.61 ± 1.29 | 94.91 ± 0.34 | 77.35 ± 2.44 | 85.23 ± 1.59 | 95.95 ± 0.75 | 4.14 ± 0.19 |
+| Model 1: TextCNN + AdamW | 3 | 91.70 ± 0.48 | 96.36 ± 0.28 | 86.67 ± 1.02 | 91.26 ± 0.56 | 98.05 ± 0.03 | 3.27 ± 0.27 |
+| TextCNN + SGD-momentum (ablation) | 3 | 91.38 ± 0.31 | 96.29 ± 0.57 | 86.07 ± 1.07 | 90.89 ± 0.39 | 97.94 ± 0.06 | 3.32 ± 0.56 |
+| Model 2: DistilBERT (fine-tuned) | 3 | 97.29 ± 0.21 | 97.77 ± 0.76 | 96.79 ± 1.13 | 97.27 ± 0.23 | 99.67 ± 0.03 | 2.21 ± 0.81 |
 
 *False flag rate* = share of genuine (OR) reviews flagged as CG = 1 − specificity; this is the error that damages customer trust.
 
@@ -43,37 +43,37 @@ Train/val/test is a 70/15/15 split of the other eight categories, stratified on 
 
 | Model | Test F1 | Held-out F1 | Gap (pts) |
 |---|---|---|---|
-| Baseline: TF-IDF MLP | 93.86 | 84.81 | +9.05 |
-| Model 1: TextCNN + AdamW | 94.63 | 91.75 | +2.87 |
-| TextCNN + SGD-momentum (ablation) | 93.97 | 90.52 | +3.45 |
-| Model 2: DistilBERT (fine-tuned) | 97.69 | 97.47 | +0.21 |
+| Baseline: TF-IDF MLP | 93.49 | 85.23 | +8.26 |
+| Model 1: TextCNN + AdamW | 94.56 | 91.26 | +3.30 |
+| TextCNN + SGD-momentum (ablation) | 94.49 | 90.89 | +3.60 |
+| Model 2: DistilBERT (fine-tuned) | 97.39 | 97.27 | +0.12 |
 
 ![F1 comparison](figures/f1_comparison.png)
 
 ## Compute cost
 
-Device: `cpu`.
+Device: `cuda`.
 
 | Model | Trainable params | Train time (s) | Best epoch | Inference (ms / 1000 reviews) |
 |---|---|---|---|---|
-| Baseline: TF-IDF MLP | 10,307,585 | 94.5 ± 13.0 | 1.7 | 214 |
-| Model 1: TextCNN + AdamW | 2,381,830 | 364.6 ± 109.9 | 11.3 | 541 |
-| TextCNN + SGD-momentum (ablation) | 2,381,830 | 344.1 ± 181.9 | 10.0 | 561 |
-| Model 2: DistilBERT (fine-tuned) | 66,955,010 | 8081.6 ± 0.0 | 2.0 | 33656 |
+| Baseline: TF-IDF MLP | 20,762,625 | 21.8 ± 2.3 | 1.3 | 106 |
+| Model 1: TextCNN + AdamW | 2,381,830 | 41.7 ± 10.1 | 7.0 | 67 |
+| TextCNN + SGD-momentum (ablation) | 2,381,830 | 55.2 ± 0.1 | 13.3 | 68 |
+| Model 2: DistilBERT (fine-tuned) | 66,955,010 | 566.5 ± 0.8 | 1.7 | 7244 |
 
 ## Optimiser comparison on TextCNN (AdamW vs momentum SGD)
 
 Each optimiser received the same learning-rate search budget (4 values, seed 0, validation F1).
 
-- **Model 1: TextCNN + AdamW**: 0.0001 → 94.61, 0.0003 → 95.09, 0.001 → 95.04, 0.003 → 93.92. Selected lr = 0.0003.
-- **TextCNN + SGD-momentum (ablation)**: 0.01 → 93.90, 0.03 → 92.50, 0.1 → 83.09, 0.3 → 71.50. Selected lr = 0.01.
+- **Model 1: TextCNN + AdamW**: 0.0001 → 94.63, 0.0003 → 94.86, 0.001 → 94.94, 0.003 → 94.13. Selected lr = 0.001.
+- **TextCNN + SGD-momentum (ablation)**: 0.01 → 94.58, 0.03 → 92.28, 0.1 → 82.59, 0.3 → 79.86. Selected lr = 0.01.
 
 | | AdamW | SGD-momentum |
 |---|---|---|
-| Epochs to reach 99% of best val F1 | 5.000 ± 1.000 | 5.000 ± 1.732 |
-| Best epoch (early-stopping checkpoint) | 11.333 ± 3.055 | 10.000 ± 4.359 |
-| Train loss at best epoch | 0.072 ± 0.028 | 0.120 ± 0.060 |
-| Mean abs. change in val loss per epoch (lower = smoother) | 0.017 ± 0.003 | 0.052 ± 0.029 |
+| Epochs to reach 99% of best val F1 | 2.667 ± 1.155 | 6.333 ± 2.082 |
+| Best epoch (early-stopping checkpoint) | 7.000 ± 2.646 | 13.333 ± 1.528 |
+| Train loss at best epoch | 0.067 ± 0.033 | 0.077 ± 0.004 |
+| Mean abs. change in val loss per epoch (lower = smoother) | 0.018 ± 0.005 | 0.036 ± 0.016 |
 
 ![lr](figures/lr_search_cnn.png)
 
@@ -85,12 +85,12 @@ Each optimiser received the same learning-rate search budget (4 values, seed 0, 
 
 | hidden layers | dropout | val F1 |
 |---|---|---|
-| [512, 128] | 0.5 | 94.45 |
+| [512, 128] | 0.5 | 94.24 |
 | [512, 128] | 0.3 | 94.14 |
-| [1024, 256, 64] | 0.5 | 94.05 |
-| [256, 128, 64] | 0.3 | 94.17 |
+| [1024, 256, 64] | 0.5 | 94.29 |
+| [256, 128, 64] | 0.3 | 93.95 |
 
-Selected: [512, 128], dropout 0.5.
+Selected: [1024, 256, 64], dropout 0.5.
 
 ## Error analysis (test + held-out, averaged over seeds)
 
@@ -100,35 +100,35 @@ Selected: [512, 128], dropout 0.5.
 
 | category | n | accuracy | f1 |
 |---|---|---|---|
-| Movies_and_TV_5 (held out) | 3585 | 79.80 | 75.70 |
-| Tools_and_Home_Improvement_5 (held out) | 3857 | 92.45 | 92.14 |
-| Books_5 | 656 | 93.09 | 92.92 |
-| Clothing_Shoes_and_Jewelry_5 | 576 | 93.34 | 93.36 |
-| Kindle_Store_5 | 710 | 93.52 | 93.48 |
-| Electronics_5 | 598 | 93.59 | 93.59 |
-| Sports_and_Outdoors_5 | 592 | 93.98 | 93.96 |
-| Toys_and_Games_5 | 567 | 94.24 | 94.21 |
-| Pet_Supplies_5 | 638 | 94.78 | 94.69 |
-| Home_and_Kitchen_5 | 608 | 94.74 | 94.75 |
+| Movies_and_TV_5 (held out) | 3585 | 80.36 | 76.56 |
+| Tools_and_Home_Improvement_5 (held out) | 3857 | 92.42 | 92.17 |
+| Books_5 | 656 | 92.53 | 92.35 |
+| Clothing_Shoes_and_Jewelry_5 | 576 | 92.77 | 92.78 |
+| Toys_and_Games_5 | 567 | 93.00 | 92.99 |
+| Kindle_Store_5 | 710 | 93.00 | 93.01 |
+| Sports_and_Outdoors_5 | 592 | 93.69 | 93.69 |
+| Electronics_5 | 598 | 93.76 | 93.78 |
+| Pet_Supplies_5 | 638 | 94.46 | 94.40 |
+| Home_and_Kitchen_5 | 608 | 94.90 | 94.94 |
 
 **By review length**
 
 | length_bucket | n | accuracy | f1 |
 |---|---|---|---|
-| <20 words | 2865 | 80.21 | 81.99 |
-| 20-49 | 4434 | 90.26 | 89.31 |
-| 50-99 | 2372 | 93.69 | 92.92 |
-| 100+ | 2716 | 93.79 | 92.66 |
+| <20 words | 2865 | 79.80 | 81.75 |
+| 20-49 | 4434 | 90.01 | 89.11 |
+| 50-99 | 2372 | 94.08 | 93.38 |
+| 100+ | 2716 | 94.28 | 93.28 |
 
 **By star rating**
 
 | rating | n | accuracy | f1 |
 |---|---|---|---|
-| 1 | 695 | 89.98 | 88.74 |
-| 2 | 615 | 90.08 | 88.21 |
-| 3 | 1135 | 90.22 | 90.19 |
-| 4 | 2421 | 91.19 | 90.55 |
-| 5 | 7521 | 88.53 | 87.81 |
+| 1 | 695 | 89.98 | 88.72 |
+| 2 | 615 | 90.84 | 89.18 |
+| 3 | 1135 | 90.48 | 90.51 |
+| 4 | 2421 | 90.71 | 90.07 |
+| 5 | 7521 | 88.59 | 87.96 |
 
 Most confident mistakes: `results/errors_mlp.csv`.
 
@@ -138,35 +138,35 @@ Most confident mistakes: `results/errors_mlp.csv`.
 
 | category | n | accuracy | f1 |
 |---|---|---|---|
-| Movies_and_TV_5 (held out) | 3585 | 90.08 | 89.34 |
-| Kindle_Store_5 | 710 | 93.71 | 93.66 |
-| Books_5 | 656 | 93.70 | 93.67 |
-| Tools_and_Home_Improvement_5 (held out) | 3857 | 94.05 | 93.90 |
-| Toys_and_Games_5 | 567 | 94.18 | 94.12 |
-| Electronics_5 | 598 | 94.48 | 94.48 |
-| Clothing_Shoes_and_Jewelry_5 | 576 | 94.91 | 94.94 |
-| Sports_and_Outdoors_5 | 592 | 95.38 | 95.34 |
-| Home_and_Kitchen_5 | 608 | 95.50 | 95.47 |
-| Pet_Supplies_5 | 638 | 95.51 | 95.52 |
+| Movies_and_TV_5 (held out) | 3585 | 89.46 | 88.61 |
+| Kindle_Store_5 | 710 | 93.57 | 93.51 |
+| Tools_and_Home_Improvement_5 (held out) | 3857 | 93.79 | 93.61 |
+| Books_5 | 656 | 93.75 | 93.70 |
+| Clothing_Shoes_and_Jewelry_5 | 576 | 94.27 | 94.32 |
+| Toys_and_Games_5 | 567 | 94.42 | 94.35 |
+| Electronics_5 | 598 | 94.59 | 94.58 |
+| Home_and_Kitchen_5 | 608 | 95.29 | 95.25 |
+| Pet_Supplies_5 | 638 | 95.40 | 95.40 |
+| Sports_and_Outdoors_5 | 592 | 95.61 | 95.56 |
 
 **By review length**
 
 | length_bucket | n | accuracy | f1 |
 |---|---|---|---|
-| <20 words | 2865 | 85.96 | 87.76 |
-| 20-49 | 4434 | 93.64 | 93.22 |
-| 50-99 | 2372 | 96.67 | 96.40 |
-| 100+ | 2716 | 96.82 | 96.37 |
+| <20 words | 2865 | 85.34 | 87.11 |
+| 20-49 | 4434 | 93.40 | 92.96 |
+| 50-99 | 2372 | 96.43 | 96.12 |
+| 100+ | 2716 | 96.77 | 96.30 |
 
 **By star rating**
 
 | rating | n | accuracy | f1 |
 |---|---|---|---|
-| 1 | 695 | 93.62 | 93.10 |
-| 2 | 615 | 94.91 | 94.23 |
-| 3 | 1135 | 94.16 | 94.33 |
-| 4 | 2421 | 93.57 | 93.33 |
-| 5 | 7521 | 92.66 | 92.47 |
+| 1 | 695 | 93.72 | 93.20 |
+| 2 | 615 | 94.80 | 94.13 |
+| 3 | 1135 | 93.92 | 94.10 |
+| 4 | 2421 | 93.29 | 93.03 |
+| 5 | 7521 | 92.31 | 92.08 |
 
 Most confident mistakes: `results/errors_cnn_adamw.csv`.
 
@@ -176,35 +176,35 @@ Most confident mistakes: `results/errors_cnn_adamw.csv`.
 
 | category | n | accuracy | f1 |
 |---|---|---|---|
-| Movies_and_TV_5 (held out) | 3585 | 88.56 | 87.55 |
-| Books_5 | 656 | 92.78 | 92.65 |
-| Kindle_Store_5 | 710 | 92.77 | 92.71 |
-| Tools_and_Home_Improvement_5 (held out) | 3857 | 93.36 | 93.14 |
-| Toys_and_Games_5 | 567 | 93.94 | 93.84 |
-| Clothing_Shoes_and_Jewelry_5 | 576 | 94.10 | 94.11 |
-| Electronics_5 | 598 | 94.26 | 94.16 |
-| Pet_Supplies_5 | 638 | 94.72 | 94.67 |
-| Home_and_Kitchen_5 | 608 | 94.90 | 94.84 |
-| Sports_and_Outdoors_5 | 592 | 95.16 | 95.07 |
+| Movies_and_TV_5 (held out) | 3585 | 88.89 | 87.91 |
+| Kindle_Store_5 | 710 | 93.10 | 93.03 |
+| Books_5 | 656 | 93.60 | 93.44 |
+| Tools_and_Home_Improvement_5 (held out) | 3857 | 93.69 | 93.50 |
+| Electronics_5 | 598 | 94.59 | 94.52 |
+| Toys_and_Games_5 | 567 | 94.59 | 94.56 |
+| Home_and_Kitchen_5 | 608 | 95.01 | 94.94 |
+| Clothing_Shoes_and_Jewelry_5 | 576 | 94.97 | 94.98 |
+| Pet_Supplies_5 | 638 | 95.04 | 95.01 |
+| Sports_and_Outdoors_5 | 592 | 95.89 | 95.81 |
 
 **By review length**
 
 | length_bucket | n | accuracy | f1 |
 |---|---|---|---|
-| <20 words | 2865 | 84.55 | 86.30 |
-| 20-49 | 4434 | 92.74 | 92.21 |
-| 50-99 | 2372 | 96.12 | 95.79 |
-| 100+ | 2716 | 96.17 | 95.60 |
+| <20 words | 2865 | 84.87 | 86.61 |
+| 20-49 | 4434 | 93.18 | 92.68 |
+| 50-99 | 2372 | 96.50 | 96.21 |
+| 100+ | 2716 | 96.60 | 96.11 |
 
 **By star rating**
 
 | rating | n | accuracy | f1 |
 |---|---|---|---|
-| 1 | 695 | 92.95 | 92.31 |
-| 2 | 615 | 94.25 | 93.44 |
-| 3 | 1135 | 92.83 | 92.95 |
-| 4 | 2421 | 92.73 | 92.35 |
-| 5 | 7521 | 91.77 | 91.49 |
+| 1 | 695 | 93.14 | 92.51 |
+| 2 | 615 | 94.47 | 93.70 |
+| 3 | 1135 | 93.69 | 93.84 |
+| 4 | 2421 | 92.99 | 92.66 |
+| 5 | 7521 | 92.18 | 91.92 |
 
 Most confident mistakes: `results/errors_cnn_sgd.csv`.
 
@@ -214,35 +214,35 @@ Most confident mistakes: `results/errors_cnn_sgd.csv`.
 
 | category | n | accuracy | f1 |
 |---|---|---|---|
-| Books_5 | 656 | 97.10 | 97.08 |
+| Toys_and_Games_5 | 567 | 96.77 | 96.80 |
+| Books_5 | 656 | 96.95 | 96.94 |
+| Movies_and_TV_5 (held out) | 3585 | 97.14 | 97.11 |
+| Electronics_5 | 598 | 97.10 | 97.13 |
 | Clothing_Shoes_and_Jewelry_5 | 576 | 97.22 | 97.24 |
-| Movies_and_TV_5 (held out) | 3585 | 97.43 | 97.41 |
-| Tools_and_Home_Improvement_5 (held out) | 3857 | 97.54 | 97.53 |
-| Electronics_5 | 598 | 97.66 | 97.67 |
-| Toys_and_Games_5 | 567 | 97.71 | 97.72 |
-| Pet_Supplies_5 | 638 | 97.81 | 97.82 |
-| Kindle_Store_5 | 710 | 97.89 | 97.91 |
-| Sports_and_Outdoors_5 | 592 | 97.97 | 97.99 |
-| Home_and_Kitchen_5 | 608 | 98.03 | 98.04 |
+| Pet_Supplies_5 | 638 | 97.39 | 97.42 |
+| Tools_and_Home_Improvement_5 (held out) | 3857 | 97.43 | 97.43 |
+| Kindle_Store_5 | 710 | 97.70 | 97.71 |
+| Sports_and_Outdoors_5 | 592 | 97.86 | 97.88 |
+| Home_and_Kitchen_5 | 608 | 97.92 | 97.92 |
 
 **By review length**
 
 | length_bucket | n | accuracy | f1 |
 |---|---|---|---|
-| <20 words | 2865 | 93.44 | 94.49 |
-| 20-49 | 4434 | 97.81 | 97.71 |
-| 50-99 | 2372 | 99.58 | 99.56 |
-| 100+ | 2716 | 99.74 | 99.72 |
+| <20 words | 2865 | 93.16 | 94.26 |
+| 20-49 | 4434 | 97.40 | 97.28 |
+| 50-99 | 2372 | 99.45 | 99.42 |
+| 100+ | 2716 | 99.73 | 99.70 |
 
 **By star rating**
 
 | rating | n | accuracy | f1 |
 |---|---|---|---|
-| 1 | 695 | 98.13 | 98.06 |
-| 2 | 615 | 98.21 | 98.04 |
-| 3 | 1135 | 97.36 | 97.51 |
-| 4 | 2421 | 97.77 | 97.73 |
-| 5 | 7521 | 97.42 | 97.43 |
+| 1 | 695 | 98.18 | 98.11 |
+| 2 | 615 | 98.27 | 98.10 |
+| 3 | 1135 | 97.59 | 97.73 |
+| 4 | 2421 | 97.55 | 97.51 |
+| 5 | 7521 | 97.05 | 97.07 |
 
 Most confident mistakes: `results/errors_distilbert.csv`.
 

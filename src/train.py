@@ -49,6 +49,14 @@ def get_device() -> torch.device:
     return torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 
+def amp_enabled(device: torch.device) -> bool:
+    """fp16 mixed precision on CUDA, except when NO_AMP=1 or on GTX 16-series (Turing without tensor
+    cores), whose fp16 kernels produce NaN losses for TextCNN within a few batches."""
+    if device.type != "cuda" or os.environ.get("NO_AMP") == "1":
+        return False
+    return "GTX 16" not in torch.cuda.get_device_name(device)
+
+
 def make_optimizer(model: nn.Module, cfg: TrainConfig) -> torch.optim.Optimizer:
     if cfg.optimizer == "adamw":
         return torch.optim.AdamW(model.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay)
@@ -78,8 +86,7 @@ def predict(model: nn.Module, batches, device) -> tuple[np.ndarray, np.ndarray, 
     ys, ps, total, n = [], [], 0.0, 0
     for x, y in batches:
         x, y = x.to(device), y.to(device)
-        with torch.autocast(device_type=device.type, dtype=torch.float16,
-                            enabled=device.type == "cuda" and os.environ.get("NO_AMP") != "1"):
+        with torch.autocast(device_type=device.type, dtype=torch.float16, enabled=amp_enabled(device)):
             logits = model(x)
         total += loss_fn(logits.float(), y).item() * len(y)
         n += len(y)
@@ -92,9 +99,7 @@ def fit(model: nn.Module, train_batches, val_batches, cfg: TrainConfig, verbose:
     device = get_device()
     model.to(device)
     opt = make_optimizer(model, cfg)
-    # fp16 mixed precision on CUDA; set NO_AMP=1 (main.py --no-amp) to train in fp32 instead, e.g. if a
-    # GTX 16-series card produces NaN losses in fp16.
-    use_amp = device.type == "cuda" and os.environ.get("NO_AMP") != "1"
+    use_amp = amp_enabled(device)  # main.py --no-amp forces fp32
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
     sched = None
     if cfg.warmup_frac > 0:

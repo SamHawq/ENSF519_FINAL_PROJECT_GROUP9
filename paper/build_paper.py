@@ -77,7 +77,11 @@ def collect() -> dict:
                           ("accuracy", "acc")):
                 v[f"{k}_{sk}_{mk}"] = pct(r[f"{split}_{m}_mean"])
         v[f"{k}_gap"] = f"{100 * (r['test_f1_mean'] - r['heldout_f1_mean']):.1f}"
-        v[f"{k}_oracle"] = pct(np.nanmean([oracle_heldout_f1(x["name"]) for x in rs]))
+        oracle = np.nanmean([oracle_heldout_f1(x["name"]) for x in rs])
+        v[f"{k}_oracle"] = pct(oracle)
+        gap = r["test_f1_mean"] - r["heldout_f1_mean"]
+        if gap > 0.005:  # share of the in-domain -> held-out F1 gap that re-tuning the threshold recovers
+            v[f"{k}_recover"] = f"{100 * (oracle - r['heldout_f1_mean']) / gap:.0f}"
         ea = config.RESULTS_DIR / f"error_analysis_{mt}_by_category.csv"
         if ea.exists():
             c = pd.read_csv(ea).set_index("category")
@@ -104,7 +108,11 @@ def collect() -> dict:
     v["ho_ffr_range"] = f"{min(ffr):.1f}–{max(ffr):.1f}"
     if "db_infer" in v:
         v["db_slow"] = f"{float(v['db_infer']) / float(v['cnn_infer']):.0f}"
-    v["cpu"] = "AMD Ryzen 7 5825U laptop CPU (8 cores, no GPU)"
+    hw = sorted({x.get("hardware", x.get("device", "?")) for x in runs})
+    if len(hw) != 1:
+        print("WARNING: final runs were trained on different hardware:", hw)
+    v["hw"] = " / ".join(hw)
+    v["hw_short"] = "GPU" if all(x.get("device") == "cuda" for x in runs) else "CPU"
     return v
 
 

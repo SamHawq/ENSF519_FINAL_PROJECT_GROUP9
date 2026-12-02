@@ -125,6 +125,14 @@ def save_checkpoint(name: str, model_type: str, model, model_kwargs: dict, cfg: 
                config.CKPT_DIR / f"{name}.pt")
 
 
+def hardware_name(device) -> str:
+    """Human-readable name of the device a run trained on (recorded in every run JSON)."""
+    if device.type == "cuda":
+        return torch.cuda.get_device_name(device)
+    import platform
+    return platform.processor() or "CPU"
+
+
 def _finish_run(name, model_type, model, data: Data, batch_fn, history, cfg: TrainConfig,
                 extra: dict, save_preds: bool, model_kwargs: dict | None = None) -> dict:
     """Evaluate a trained model on val/test/held-out, tune the threshold on val, and save results."""
@@ -151,7 +159,7 @@ def _finish_run(name, model_type, model, data: Data, batch_fn, history, cfg: Tra
         "name": name, "model_type": model_type, "seed": cfg.seed, "train_config": cfg.to_dict(),
         "params": count_params(model), "threshold": thr, "history": history, "metrics": results,
         "train_time_sec": history["train_time_sec"], "infer_ms_per_1000": infer_time * 1000,
-        "device": str(device), "quick": data.quick, **extra,
+        "device": str(device), "hardware": hardware_name(device), "quick": data.quick, **extra,
     }
     config.RUNS_DIR.mkdir(parents=True, exist_ok=True)
     _run_path(name).write_text(json.dumps(record, indent=2))

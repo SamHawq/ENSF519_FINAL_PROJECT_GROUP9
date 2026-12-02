@@ -29,7 +29,7 @@ The group report is `paper/ENSF519_Group9_Report.pdf`, built from the results by
 | AdamW vs momentum SGD on TextCNN, same LR search budget for each | `CNN_LR_GRID`: 4 learning rates per optimiser |
 | Training and validation loss curves for the convergence comparison | `results/figures/loss_curves_cnn_optimizers.png` |
 | Three seeds for the selected neural models, reported as mean ± std | `config.FINAL_SEEDS = (0, 1, 2)` |
-| Mixed precision and smaller batches to save memory | fp16 autocast and GradScaler turn on automatically when CUDA is available |
+| Mixed precision and smaller batches to save memory | fp16 autocast and GradScaler turn on automatically when CUDA is available (not on GTX 16-series: fp32) |
 | Error analysis by category (incl. held-out), rating and length; truncation | `src/report.py`, `results/error_analysis_*.csv`, `results/errors_*.csv` |
 
 ## Repository layout
@@ -62,9 +62,12 @@ conda env create -f environment.yml && conda activate ensf519-fakereviews
 pip install -r requirements.txt
 ```
 
-Run all commands from this folder. No GPU is needed (results were produced on an 8-core laptop CPU).
-If a CUDA GPU is present it is used automatically, with mixed precision. The first DistilBERT run
-downloads the pretrained checkpoint (~270 MB) from Hugging Face.
+Run all commands from this folder. The reported results were produced on one NVIDIA GeForce GTX 1660
+SUPER (6 GB) in fp32; the GPU used for each run is recorded in `results/runs/*.json` (`hardware`).
+A CUDA GPU is used automatically when present, with fp16 mixed precision except on GTX 16-series
+cards, whose fp16 kernels give NaN losses (`--no-amp` forces fp32 on any card). Everything also runs on
+CPU, only slower (DistilBERT about 2 h per seed). The first DistilBERT run downloads the pretrained
+checkpoint (~270 MB) from Hugging Face.
 
 ## Data
 
@@ -85,8 +88,8 @@ python main.py evaluate         # prints test / held-out accuracy and F1 per mod
 
 ```bash
 python main.py all --force      # prepare -> MLP search -> CNN LR search -> 3-seed TextCNN/MLP runs -> report
-                                #   (about 1.5-2 h on an 8-core CPU)
-python main.py distilbert       # 3-seed DistilBERT fine-tuning (about 3 h per seed on CPU, ~15 min on a GPU)
+                                #   (about 30 min on a GTX 1660 SUPER)
+python main.py distilbert       # 3-seed DistilBERT fine-tuning (~15 min per seed on that GPU, ~2 h on CPU)
 python main.py report           # tables + figures with all models
 python paper/build_paper.py     # rebuild the group report PDF from the results
 python main.py all --quick      # ~3 min smoke test on a subsample (writes to results_quick/)
@@ -100,6 +103,9 @@ stopped. Use `--force` to retrain runs that already have saved results.
 Seeds: data split 519; searches seed 0; final runs seeds 0, 1, 2. Selected hyper-parameters are
 recorded in `results/selection.json`. CPU training is not bit-for-bit deterministic across machines,
 so retrained numbers can differ from the reported ones in the second decimal place.
+
+`checkpoints/` is excluded from git (`.gitignore`) because the DistilBERT checkpoints are too large for
+GitHub; it is included in the submission ZIP.
 
 ## Outputs
 

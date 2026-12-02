@@ -1,0 +1,78 @@
+{
+  "dedup": {
+    "raw_rows": 40432,
+    "empty_removed": 0,
+    "conflicting_label_rows_removed": 0,
+    "exact_duplicates_removed": 27,
+    "rows_after_dedup": 40405
+  },
+  "heldout_categories": [
+    "Movies_and_TV_5",
+    "Tools_and_Home_Improvement_5"
+  ],
+  "seed": 519,
+  "splits": {
+    "train": {
+      "rows": 23074,
+      "label_counts": {
+        "OR": 11544,
+        "CG": 11530
+      },
+      "category_counts": {
+        "Kindle_Store_5": 3308,
+        "Books_5": 3057,
+        "Pet_Supplies_5": 2975,
+        "Home_and_Kitchen_5": 2839,
+        "Electronics_5": 2792,
+        "Sports_and_Outdoors_5": 2760,
+        "Clothing_Shoes_and_Jewelry_5": 2692,
+        "Toys_and_Games_5": 2651
+      }
+    },
+    "val": {
+      "rows": 4944,
+      "label_counts": {
+        "OR": 2475,
+        "CG": 2469
+      },
+      "category_counts": {
+        "Kindle_Store_5": 709,
+        "Books_5": 655,
+        "Pet_Supplies_5": 637,
+        "Home_and_Kitchen_5": 608,
+        "Electronics_5": 598,
+        "Sports_and_Outdoors_5": 591,
+        "Clothing_Shoes_and_Jewelry_5": 577,
+        "Toys_and_Games_5": 569
+      }
+    },
+    "test": {
+      "rows": 4945,
+      "label_counts": {
+        "OR": 2473,
+        "CG": 2472
+      },
+      "category_counts": {
+        "Kindle_Store_5": 710,
+        "Books_5": 656,
+        "Pet_Supplies_5": 638,
+        "Home_and_Kitchen_5": 608,
+        "Electronics_5": 598,
+        "Sports_and_Outdoors_5": 592,
+        "Clothing_Shoes_and_Jewelry_5": 576,
+        "Toys_and_Games_5": 567
+      }
+    },
+    "heldout": {
+      "rows": 7442,
+      "label_counts": {
+        "OR": 3723,
+        "CG": 3719
+      },
+      "category_counts": {
+        "Tools_and_Home_Improvement_5": 3857,
+        "Movies_and_TV_5": 3585
+      }
+    }
+  }
+}
