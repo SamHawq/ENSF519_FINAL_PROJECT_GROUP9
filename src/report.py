@@ -146,66 +146,82 @@ def plot_confusions(runs):
 
 
 def plot_paper_figures(runs, ea):
-    """Compact figures sized for the 4-page group report (paper/)."""
-    plt.rcParams.update({"font.size": 8})
-    types = [m for m in ("mlp", "cnn_adamw", "cnn_sgd", "distilbert") if any(r["model_type"] == m for r in runs)]
-    fig, axes = plt.subplots(1, len(types) + 1, figsize=(7.2, 1.85))
-    for ax, mt in zip(axes, types):
-        for i, r in enumerate(sorted((r for r in runs if r["model_type"] == mt), key=lambda r: r["seed"])):
-            h = r["history"]
-            ep = np.arange(1, len(h["train_loss"]) + 1)
-            if h.get("step_loss"):  # DistilBERT: few epochs, so plot the running loss within each epoch
-                ax.plot(h["step_epoch"], h["step_loss"], "-", color=COLORS[mt], lw=0.8,
-                        label="train" if i == 0 else None)
-                ax.plot(ep, h["val_loss"], "o--", color="0.35", lw=1, ms=3, label="val" if i == 0 else None)
-            else:
-                ax.plot(ep, h["train_loss"], "-", color=COLORS[mt], lw=1, label="train" if i == 0 else None)
-                ax.plot(ep, h["val_loss"], "--", color="0.35", lw=1, label="val" if i == 0 else None)
-        ax.set_title(SHORT[mt], fontsize=8)
-        ax.set_xlabel("epoch")
-        ax.set_ylim(bottom=0)
-        ax.legend(fontsize=6, frameon=False)
-    axes[0].set_ylabel("loss")
-    ax = axes[-1]
-    for mt in types:
-        for i, r in enumerate(r for r in runs if r["model_type"] == mt):
-            ax.plot(np.arange(1, len(r["history"]["val_f1"]) + 1), r["history"]["val_f1"], color=COLORS[mt],
-                    lw=1, alpha=0.85, marker="o" if mt == "distilbert" else None, ms=3,
-                    label=SHORT[mt] if i == 0 else None)
-    ax.set_xlabel("epoch")
-    ax.set_title("val F1 (thr. 0.5)", fontsize=8)
-    ax.legend(fontsize=6, frameon=False)
-    _savefig(fig, "paper_curves.png")
+    """Monochrome figures with readable labels for the full-width group report."""
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+    from matplotlib.legend_handler import HandlerTuple
 
-    fig, axes = plt.subplots(1, 2, figsize=(7.2, 1.9), gridspec_kw={"width_ratios": [2.2, 1]})
-    cats = ea[types[0]]["category"].sort_values("category")["category"].tolist()
-    x = np.arange(len(cats))
-    w = 0.8 / len(types)
-    for j, mt in enumerate(types):
-        c = ea[mt]["category"].set_index("category").loc[cats]
-        axes[0].bar(x + (j - (len(types) - 1) / 2) * w, c["f1"], w, color=COLORS[mt],
-                    label=SHORT[mt])
-    labels = [k.replace("_5", "").replace("_and_", "&").replace("Tools&Home_Improvement", "Tools*")
-              .replace("Movies&TV", "Movies&TV*").replace("Clothing_Shoes&Jewelry", "Clothing")
-              .replace("Sports&Outdoors", "Sports").replace("Home&Kitchen", "Home&Kitch.")
-              .replace("Toys&Games", "Toys").replace("Pet_Supplies", "Pets").replace("Kindle_Store", "Kindle")
-              for k in cats]
-    axes[0].set_xticks(x, labels, rotation=30, ha="right", fontsize=6.5)
-    lo = min(min(ea[mt]["category"]["f1"].min(), ea[mt]["length"]["f1"].min()) for mt in types)
-    lo = max(0.0, np.floor((lo - 0.02) * 20) / 20)
-    axes[0].set(ylim=(lo, 1.0), ylabel="F1 (CG)")
-    axes[0].set_title("F1 by category (* = held out)", fontsize=8, pad=14)
-    axes[0].legend(fontsize=6, frameon=False, ncol=len(types), loc="lower center",
-                   bbox_to_anchor=(0.5, 0.98), handlelength=1, columnspacing=1)
-    xl = np.arange(len(LENGTH_ORDER))
-    for j, mt in enumerate(types):
-        lf = ea[mt]["length"].set_index("length_bucket").reindex(LENGTH_ORDER)
-        axes[1].plot(xl, lf["f1"], "o-", color=COLORS[mt], ms=3, lw=1)
-    axes[1].set_xticks(xl, ["<20", "20-49", "50-99", "100+"], fontsize=6.5)
-    axes[1].set(ylim=(lo, 1.0), xlabel="review length (words)")
-    axes[1].set_title("F1 by length", fontsize=8, pad=14)
-    _savefig(fig, "paper_errors.png")
-    plt.rcParams.update(plt.rcParamsDefault)
+    types = [m for m in ORDER if any(r["model_type"] == m for r in runs)]
+    names = {"mlp": "MLP", "cnn_adamw": "CNN AdamW", "cnn_sgd": "CNN SGD", "distilbert": "DistilBERT"}
+    with plt.rc_context({"font.size": 10.5, "axes.titlesize": 10.5,
+                         "axes.labelsize": 10.5, "xtick.labelsize": 10.5,
+                         "ytick.labelsize": 10.5, "legend.fontsize": 10.5}):
+        fig, axes = plt.subplots(1, len(types), figsize=(7.2, 2.3), squeeze=False)
+        for ax, mt in zip(axes[0], types):
+            for r in sorted((r for r in runs if r["model_type"] == mt), key=lambda r: r["seed"]):
+                h = r["history"]
+                ep = np.arange(1, len(h["train_loss"]) + 1)
+                if h.get("step_loss"):
+                    ax.plot(h["step_epoch"], h["step_loss"], color="black", lw=0.9)
+                else:
+                    ax.plot(ep, h["train_loss"], color="black", lw=0.9)
+                ax.plot(ep, h["val_loss"], "--", color="0.45", lw=1.2,
+                        marker="o" if mt == "distilbert" else None, ms=3)
+            ax.set_title(names[mt])
+            ax.set_xlabel("Epoch")
+            ax.set_ylim(bottom=0)
+            ax.locator_params(axis="y", nbins=3)
+            ax.locator_params(axis="x", nbins=3, integer=True)
+            ax.spines[["top", "right"]].set_visible(False)
+        axes[0, 0].set_ylabel("Loss")
+        fig.legend([Line2D([], [], color="black"), Line2D([], [], color="0.45", ls="--")],
+                   ["Training", "Validation"], loc="upper center", ncol=2, frameon=False,
+                   bbox_to_anchor=(0.5, 1.02))
+        fig.tight_layout(rect=(0, 0, 1, 0.88), pad=0.4, w_pad=0.7)
+        config.FIG_DIR.mkdir(parents=True, exist_ok=True)
+        fig.savefig(config.FIG_DIR / "paper_curves.png", dpi=200)
+        plt.close(fig)
+
+        fig, axes = plt.subplots(1, 2, figsize=(7.2, 2.65), gridspec_kw={"width_ratios": [2.1, 1]})
+        cats = ea[types[0]]["category"].sort_values("category")["category"].tolist()
+        x = np.arange(len(cats))
+        width = 0.8 / len(types)
+        hatches = ["", "///", "xx", "..."]
+        styles = ["-", "--", "-.", ":"]
+        markers = ["o", "s", "^", "D"]
+        fills = ["white", "0.85", "white", "0.65"]
+        handles = []
+        for j, mt in enumerate(types):
+            c = ea[mt]["category"].set_index("category").loc[cats]
+            axes[0].bar(x + (j - (len(types) - 1) / 2) * width, c["f1"], width,
+                        facecolor=fills[j], edgecolor="black", linewidth=0.45, hatch=hatches[j])
+            lf = ea[mt]["length"].set_index("length_bucket").reindex(LENGTH_ORDER)
+            axes[1].plot(np.arange(len(LENGTH_ORDER)), lf["f1"], color="black", ls=styles[j],
+                         marker=markers[j], ms=4, lw=1, markerfacecolor="white")
+            handles.append((Patch(facecolor=fills[j], edgecolor="black", hatch=hatches[j]),
+                            Line2D([], [], color="black", ls=styles[j], marker=markers[j],
+                                   markerfacecolor="white", ms=4)))
+        short = {"Books_5": "Books", "Clothing_Shoes_and_Jewelry_5": "Clothes",
+                 "Electronics_5": "Electr.", "Home_and_Kitchen_5": "Home",
+                 "Kindle_Store_5": "Kindle", "Movies_and_TV_5": "Movies*",
+                 "Pet_Supplies_5": "Pets", "Sports_and_Outdoors_5": "Sports",
+                 "Tools_and_Home_Improvement_5": "Tools*", "Toys_and_Games_5": "Toys"}
+        axes[0].set_xticks(x, [short.get(c, c) for c in cats], rotation=45, ha="right")
+        axes[0].set_title("By category (* held out)")
+        axes[0].set_ylabel("F1 (CG)")
+        axes[1].set_xticks(np.arange(4), ["<20", "20–49", "50–99", "100+"], rotation=30, ha="right")
+        axes[1].set_title("By review length")
+        axes[1].set_xlabel("Words")
+        for ax in axes:
+            ax.set_ylim(0.7, 1.01)
+            ax.set_yticks([0.7, 0.8, 0.9, 1.0])
+            ax.spines[["top", "right"]].set_visible(False)
+        fig.legend(handles, [names[m] for m in types], handler_map={tuple: HandlerTuple(ndivide=None)},
+                   loc="upper center", bbox_to_anchor=(0.5, 1.01), ncol=4, frameon=False,
+                   handlelength=2.3, columnspacing=0.8)
+        fig.tight_layout(rect=(0, 0, 1, 0.88), pad=0.4, w_pad=1)
+        fig.savefig(config.FIG_DIR / "paper_errors.png", dpi=200)
+        plt.close(fig)
 
 
 # ---- error analysis -----------------------------------------------------------------------------

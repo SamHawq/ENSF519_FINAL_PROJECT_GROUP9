@@ -1,11 +1,11 @@
 ## Contribution Statement (not counted)
 
-We worked on the project together and discussed the model choices, experiments, and findings as a group. The responsibilities below describe each member's main focus within that shared work.
+We worked together and discussed the model choices, experiments, and findings as a group. Our approximate contribution split was 35% Samiul Haque, 30% Emmanuel Idoro, and 35% Erioluwa Olubadejo. The responsibilities below summarize each member's main area within that shared work.
 
-**Samiul Haque:** Contributed to data preparation and splitting in `src/data.py`, the TextCNN work in `src/models.py`, and running the experiments.
+**Samiul Haque (approximately 35%):** Contributed to data preparation and splitting in `src/data.py`, the TextCNN work in `src/models.py`, and running the experiments, including the AdamW and momentum SGD comparison.
 
-**Emmanuel Idoro:** Contributed to the DistilBERT workflow in `src/experiments.py`, comparing the saved model results, and the Background, Data, and Methods sections of the report (Sections II–IV).
+**Emmanuel Idoro (approximately 30%):** Contributed to the DistilBERT integration and fine-tuning workflow in `src/experiments.py`, comparing its saved results with the other models, and the Background, Data, and Methods sections of the report (Sections II–IV).
 
-**Erioluwa Olubadejo:** Contributed to the TF-IDF baseline, error analysis in `src/report.py`, and the Results, Discussion, and Conclusion sections of the report (Sections V–VII).
+**Erioluwa Olubadejo (approximately 35%):** Contributed to the TF-IDF MLP baseline, error analysis by category, length and rating in `src/report.py`, and the Results, Discussion, and Conclusion sections of the report (Sections V–VII), including the recommendation to MapleMarket.
 
-**AI tool use:** Claude Code (Anthropic) helped with the project code, README, and original report draft. ChatGPT helped review the repository and results, develop the wording of Emmanuel's reflection, and edit the contribution statement. The group is responsible for checking the code, results, and submitted text.
+**AI tool use:** Claude Code (Anthropic) helped with the project code, README, and original report draft. ChatGPT helped review the repository and results, draft and edit the reflection wording, and revise the report, figures and contribution statement. The group is responsible for checking the code, results, and submitted text.
