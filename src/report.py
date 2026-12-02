@@ -174,7 +174,7 @@ def plot_paper_figures(runs, ea):
                     label=SHORT[mt] if i == 0 else None)
     ax.set_xlabel("epoch")
     ax.set_title("val F1 (thr. 0.5)", fontsize=8)
-    ax.legend(fontsize=6, frameon=False)
+    # no legend: line colours match the per-model loss panels (stated in the caption)
     _savefig(fig, "paper_curves.png")
 
     fig, axes = plt.subplots(1, 2, figsize=(7.2, 1.9), gridspec_kw={"width_ratios": [2.2, 1]})

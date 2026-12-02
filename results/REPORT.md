@@ -26,7 +26,7 @@ Train/val/test is a 70/15/15 split of the other eight categories, stratified on 
 | Baseline: TF-IDF MLP | 3 | 93.90 ± 0.10 | 94.45 ± 0.69 | 93.28 ± 0.70 | 93.86 ± 0.10 | 98.52 ± 0.07 | 5.49 ± 0.76 |
 | Model 1: TextCNN + AdamW | 3 | 94.65 ± 0.19 | 95.01 ± 0.61 | 94.24 ± 0.28 | 94.63 ± 0.17 | 98.74 ± 0.04 | 4.95 ± 0.65 |
 | TextCNN + SGD-momentum (ablation) | 3 | 94.04 ± 0.13 | 95.14 ± 0.69 | 92.83 ± 0.53 | 93.97 ± 0.10 | 98.56 ± 0.05 | 4.74 ± 0.74 |
-| Model 2: DistilBERT (fine-tuned) | 1 | 97.67 ± 0.00 | 97.20 ± 0.00 | 98.18 ± 0.00 | 97.69 ± 0.00 | 99.71 ± 0.00 | 2.83 ± 0.00 |
+| Model 2: DistilBERT (fine-tuned) | 3 | 97.41 ± 0.23 | 96.57 ± 0.55 | 98.31 ± 0.27 | 97.43 ± 0.22 | 99.70 ± 0.02 | 3.49 ± 0.59 |
 
 ### Held-out categories
 
@@ -35,7 +35,7 @@ Train/val/test is a 70/15/15 split of the other eight categories, stratified on 
 | Baseline: TF-IDF MLP | 3 | 86.35 ± 0.82 | 95.48 ± 0.20 | 76.30 ± 1.82 | 84.81 ± 1.08 | 96.05 ± 0.21 | 3.61 ± 0.23 |
 | Model 1: TextCNN + AdamW | 3 | 92.14 ± 0.78 | 96.32 ± 0.46 | 87.62 ± 2.07 | 91.75 ± 0.93 | 98.14 ± 0.09 | 3.35 ± 0.51 |
 | TextCNN + SGD-momentum (ablation) | 3 | 91.05 ± 0.46 | 96.13 ± 0.58 | 85.54 ± 1.42 | 90.52 ± 0.58 | 97.75 ± 0.03 | 3.45 ± 0.59 |
-| Model 2: DistilBERT (fine-tuned) | 1 | 97.49 ± 0.00 | 97.91 ± 0.00 | 97.04 ± 0.00 | 97.47 ± 0.00 | 99.72 ± 0.00 | 2.07 ± 0.00 |
+| Model 2: DistilBERT (fine-tuned) | 3 | 97.61 ± 0.12 | 97.91 ± 0.33 | 97.30 ± 0.32 | 97.60 ± 0.12 | 99.72 ± 0.01 | 2.08 ± 0.34 |
 
 *False flag rate* = share of genuine (OR) reviews flagged as CG = 1 − specificity; this is the error that damages customer trust.
 
@@ -46,7 +46,7 @@ Train/val/test is a 70/15/15 split of the other eight categories, stratified on 
 | Baseline: TF-IDF MLP | 93.86 | 84.81 | +9.05 |
 | Model 1: TextCNN + AdamW | 94.63 | 91.75 | +2.87 |
 | TextCNN + SGD-momentum (ablation) | 93.97 | 90.52 | +3.45 |
-| Model 2: DistilBERT (fine-tuned) | 97.69 | 97.47 | +0.21 |
+| Model 2: DistilBERT (fine-tuned) | 97.43 | 97.60 | -0.17 |
 
 ![F1 comparison](figures/f1_comparison.png)
 
@@ -59,7 +59,7 @@ Device: `cpu`.
 | Baseline: TF-IDF MLP | 10,307,585 | 94.5 ± 13.0 | 1.7 | 214 |
 | Model 1: TextCNN + AdamW | 2,381,830 | 364.6 ± 109.9 | 11.3 | 541 |
 | TextCNN + SGD-momentum (ablation) | 2,381,830 | 344.1 ± 181.9 | 10.0 | 561 |
-| Model 2: DistilBERT (fine-tuned) | 66,955,010 | 8081.6 ± 0.0 | 2.0 | 33656 |
+| Model 2: DistilBERT (fine-tuned) | 66,955,010 | 8522.3 ± 1100.9 | 2.0 | 32695 |
 
 ## Optimiser comparison on TextCNN (AdamW vs momentum SGD)
 
@@ -214,35 +214,35 @@ Most confident mistakes: `results/errors_cnn_sgd.csv`.
 
 | category | n | accuracy | f1 |
 |---|---|---|---|
-| Books_5 | 656 | 97.10 | 97.08 |
-| Clothing_Shoes_and_Jewelry_5 | 576 | 97.22 | 97.24 |
-| Movies_and_TV_5 (held out) | 3585 | 97.43 | 97.41 |
-| Tools_and_Home_Improvement_5 (held out) | 3857 | 97.54 | 97.53 |
-| Electronics_5 | 598 | 97.66 | 97.67 |
-| Toys_and_Games_5 | 567 | 97.71 | 97.72 |
-| Pet_Supplies_5 | 638 | 97.81 | 97.82 |
-| Kindle_Store_5 | 710 | 97.89 | 97.91 |
-| Sports_and_Outdoors_5 | 592 | 97.97 | 97.99 |
-| Home_and_Kitchen_5 | 608 | 98.03 | 98.04 |
+| Books_5 | 656 | 96.85 | 96.85 |
+| Clothing_Shoes_and_Jewelry_5 | 576 | 97.05 | 97.07 |
+| Toys_and_Games_5 | 567 | 97.18 | 97.21 |
+| Kindle_Store_5 | 710 | 97.32 | 97.36 |
+| Pet_Supplies_5 | 638 | 97.39 | 97.42 |
+| Electronics_5 | 598 | 97.44 | 97.46 |
+| Movies_and_TV_5 (held out) | 3585 | 97.55 | 97.53 |
+| Tools_and_Home_Improvement_5 (held out) | 3857 | 97.68 | 97.67 |
+| Home_and_Kitchen_5 | 608 | 97.86 | 97.88 |
+| Sports_and_Outdoors_5 | 592 | 98.25 | 98.27 |
 
 **By review length**
 
 | length_bucket | n | accuracy | f1 |
 |---|---|---|---|
-| <20 words | 2865 | 93.44 | 94.49 |
-| 20-49 | 4434 | 97.81 | 97.71 |
-| 50-99 | 2372 | 99.58 | 99.56 |
-| 100+ | 2716 | 99.74 | 99.72 |
+| <20 words | 2865 | 93.61 | 94.66 |
+| 20-49 | 4434 | 97.66 | 97.57 |
+| 50-99 | 2372 | 99.47 | 99.44 |
+| 100+ | 2716 | 99.77 | 99.74 |
 
 **By star rating**
 
 | rating | n | accuracy | f1 |
 |---|---|---|---|
-| 1 | 695 | 98.13 | 98.06 |
-| 2 | 615 | 98.21 | 98.04 |
-| 3 | 1135 | 97.36 | 97.51 |
-| 4 | 2421 | 97.77 | 97.73 |
-| 5 | 7521 | 97.42 | 97.43 |
+| 1 | 695 | 98.27 | 98.22 |
+| 2 | 615 | 98.48 | 98.34 |
+| 3 | 1135 | 97.65 | 97.79 |
+| 4 | 2421 | 97.66 | 97.63 |
+| 5 | 7521 | 97.33 | 97.35 |
 
 Most confident mistakes: `results/errors_distilbert.csv`.
 
