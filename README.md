@@ -8,9 +8,24 @@ moderators can check them. This repository implements the experiments in
 scratch, Model 2 is a fine-tuned DistilBERT, and the TF-IDF MLP is the baseline.** A prediction says
 where a review came from (human or GPT-2). It says nothing about whether the review is honest.
 
-The group report is `paper/ENSF519_Group9_Report.pdf`. Its text is in `paper/report.md` (numbers are
-`{{name}}` placeholders filled in from `results/`); rebuild it with
+The group report is `paper/ENSF519_Group9_Report.pdf`, built from the results by
 `python paper/build_paper.py`.
+
+## What to submit
+
+- **Group report dropbox:** upload `submission/group/ENSF519_Group9_Report.pdf` once for the group.
+- **Individual reflection dropbox:** each student uploads only their own PDF from
+  `submission/individual/`. Each reflection is one page. The group contribution statement uses
+  approximately 30% for Emmanuel and 35% each for Samiul and Erioluwa.
+- **Code dropbox:** submit this repository's `PC-results` branch link, or a ZIP containing the same
+  code, data and required model artifacts. The TAs must be able to access it.
+
+The `submission/` folder contains only the four PDFs for upload. Markdown, HTML and Word sources
+are not additional reflection submissions. Each author should check that their reflection describes
+their own experience before uploading it.
+
+**Outstanding code deliverable:** trained checkpoints are not included in this branch yet. Supply
+them before submitting Part B; the saved prediction CSVs do not replace trained weights.
 
 ## What is implemented
 
@@ -46,9 +61,9 @@ src/metrics.py          accuracy / precision / recall / F1 / ROC-AUC, validation
 src/experiments.py      searches, optimiser comparison, final multi-seed runs, checkpoint saving
 src/evaluate.py         re-scores saved checkpoints without training
 src/report.py           tables, figures, error analysis -> results/REPORT.md
-paper/                  group report: report.md (text), report_style.css (layout), build script, PDF
+paper/                  group report: template, build script, PDF
 data/                   the dataset CSV (15 MB) and the exact splits used (data/splits/)
-checkpoints/            trained weights for all final runs (DistilBERT in fp16, ~134 MB each),
+checkpoints/            REQUIRED BEFORE SUBMISSION: trained weights for all final runs,
                         fitted vocabulary / TF-IDF vectoriser, DistilBERT tokenizer
 results/                run logs (JSON), summary.csv, figures, error analysis, REPORT.md
 ```
@@ -79,7 +94,7 @@ used for the reported results are in `data/splits/` and `prepare` regenerates th
 
 ## Reproducing the main results table
 
-**From the saved checkpoints (no training; a few minutes, mostly DistilBERT inference on CPU):**
+**From the saved checkpoints, after the checkpoint bundle has been supplied:**
 
 ```bash
 python main.py evaluate         # prints test / held-out accuracy and F1 per model, mean +/- std over 3 seeds
@@ -105,8 +120,21 @@ Seeds: data split 519; searches seed 0; final runs seeds 0, 1, 2. Selected hyper
 recorded in `results/selection.json`. CPU training is not bit-for-bit deterministic across machines,
 so retrained numbers can differ from the reported ones in the second decimal place.
 
-`checkpoints/` is excluded from git (`.gitignore`) because the DistilBERT checkpoints are too large for
-GitHub; it is included in the submission ZIP.
+`checkpoints/` is excluded from git (`.gitignore`) and has not yet been delivered with this branch.
+The final code submission must include the 12 weights below and their preprocessing files:
+
+```text
+checkpoints/final_cnn_adamw_lr0.001_s0.pt  (also seeds 1 and 2)
+checkpoints/final_cnn_sgd_lr0.01_s0.pt     (also seeds 1 and 2)
+checkpoints/final_distilbert_lr2e-05_s0.pt (also seeds 1 and 2)
+checkpoints/final_mlp_h1024-256-64_d0.5_s0.pt (also seeds 1 and 2)
+checkpoints/vocab.json
+checkpoints/tfidf_vectorizer.joblib
+checkpoints/distilbert_tokenizer/
+```
+
+Include these in the submission ZIP. For artifacts larger than 200 MB, the guide also permits
+accessible download links or download scripts. `python main.py evaluate` requires this bundle.
 
 ## Outputs
 
@@ -151,9 +179,11 @@ Services*, 64, 102771. https://osf.io/tyue9/ (documentation: https://github.com/
   fine-tuning loop, batching, evaluation and checkpointing are our own code.
 
 **Libraries.** PyTorch, scikit-learn (`TfidfVectorizer`, metrics, `train_test_split`), pandas, NumPy,
-Matplotlib, joblib, Hugging Face Transformers. The report PDF is printed with Microsoft Edge (headless).
+Matplotlib, joblib, Hugging Face Transformers. The report PDF is printed with a headless browser.
 
 **AI tool use.** Claude Code (Anthropic) was used to help write the code in this repository (data
 pipeline, models, training/evaluation scripts, report generation), this README, and to draft the group
 report. The group reviewed,
 ran and is responsible for all code and results.
+
+ChatGPT also assisted with the repository review, reflection wording, report editing and monochrome figures. The group is responsible for verifying the submitted work.

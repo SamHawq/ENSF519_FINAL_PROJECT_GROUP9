@@ -11,7 +11,10 @@ from __future__ import annotations
 
 import json
 import re
+from html import escape
 import subprocess
+import shutil
+import tempfile
 import sys
 import time
 from pathlib import Path
@@ -28,7 +31,9 @@ from src.report import convergence_stats, load_runs  # noqa: E402
 PAPER = ROOT / "paper"
 KEYS = {"mlp": "mlp", "cnn_adamw": "cnn", "cnn_sgd": "sgd", "distilbert": "db"}
 EDGE = [r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-        r"C:\Program Files\Google\Chrome\Application\chrome.exe"]
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"]
 
 
 def pct(x, d=1):
@@ -47,6 +52,17 @@ def oracle_heldout_f1(run_name):
 
 def collect() -> dict:
     v = {}
+    contribution_source = PAPER / "contribution_statement.md"
+    contribution_parts = []
+    for paragraph in contribution_source.read_text(encoding="utf-8").strip().split("\n\n"):
+        if paragraph.startswith("## "):
+            contribution_parts.append(f"<h2>{escape(paragraph[3:])}</h2>")
+        else:
+            paragraph = escape(paragraph)
+            paragraph = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", paragraph)
+            paragraph = re.sub(r"`([^`]+)`", r"<code>\1</code>", paragraph)
+            contribution_parts.append(f'<p class="ni">{paragraph}</p>')
+    v["contribution_statement"] = "\n".join(contribution_parts)
     runs = load_runs("final")
     summ = pd.read_csv(config.RESULTS_DIR / "summary.csv").set_index("model_type")
     info = json.loads((config.SPLIT_DIR / "split_info.json").read_text())
@@ -107,8 +123,8 @@ def collect() -> dict:
     v["mlp_drop"] = sel["mlp"]["dropout"]
     ffr = [float(v[f"{k}_ho_ffr"]) for k in KEYS.values() if f"{k}_ho_ffr" in v]
     v["ho_ffr_range"] = f"{min(ffr):.1f}–{max(ffr):.1f}"
-    if "db_infer" in v:
-        v["db_slow"] = f"{float(v['db_infer']) / float(v['cnn_infer']):.0f}"
+    if "distilbert" in summ.index and "cnn_adamw" in summ.index:
+        v["db_slow"] = f"{summ.loc['distilbert', 'infer_ms_per_1000_mean'] / summ.loc['cnn_adamw', 'infer_ms_per_1000_mean']:.0f}"
     hw = sorted({x.get("hardware", x.get("device", "?")) for x in runs})
     if len(hw) != 1:
         print("WARNING: final runs were trained on different hardware:", hw)
@@ -120,14 +136,13 @@ def collect() -> dict:
 def results_rows(v) -> str:
     rows = []
     for mt, k in KEYS.items():
-        name = {"mlp": "Baseline: TF-IDF MLP", "cnn": "<b>Model 1: TextCNN</b> (AdamW)",
-                "sgd": "&nbsp;&nbsp;ablation: TextCNN, SGD", "db": "<b>Model 2: DistilBERT</b> (fine-tuned)"}[k]
+        name = {"mlp": "TF-IDF MLP baseline", "cnn": "TextCNN + AdamW",
+                "sgd": "TextCNN + SGD", "db": "DistilBERT"}[k]
         if f"{k}_test_f1" not in v:
-            rows.append(f"<tr><td>{name}</td><td colspan=11 class=c><i>pending</i></td></tr>")
+            rows.append(f"<tr><td>{name}</td><td colspan=5 class=c><i>pending</i></td></tr>")
             continue
-        cells = [v[f"{k}_params"], v[f"{k}_train"], v[f"{k}_infer"], v[f"{k}_test_f1"], v[f"{k}_test_p"],
-                 v[f"{k}_test_r"], v[f"{k}_test_ffr"], v[f"{k}_ho_f1"], v[f"{k}_ho_p"], v[f"{k}_ho_r"],
-                 v[f"{k}_ho_ffr"]]
+        cells = [v[f"{k}_params"], v[f"{k}_train"], v[f"{k}_infer"],
+                 v[f"{k}_test_f1"], v[f"{k}_ho_f1"]]
         rows.append(f"<tr><td>{name}</td>" + "".join(f"<td>{c}</td>" for c in cells) + "</tr>")
     return "\n".join(rows)
 
