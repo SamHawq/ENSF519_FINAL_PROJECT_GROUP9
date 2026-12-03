@@ -60,6 +60,7 @@ src/experiments.py      searches, optimiser comparison, final multi-seed runs, c
 src/evaluate.py         re-scores saved checkpoints without training
 src/report.py           tables, figures, error analysis -> results/REPORT.md
 src/audit.py            post-hoc checks: TextCNN padding effect, cross-split near-duplicates
+reflections/            individual reflection sources (.md) and build_reflections.py (needs reportlab)
 paper/                  group report: report.md (text), report_style.css, contribution_statement.md,
                         build_paper.py, PDF
 data/                   the dataset CSV (15 MB) and the exact splits used (data/splits/)

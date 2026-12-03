@@ -303,6 +303,11 @@ def build():
         tmp_pdf.unlink(missing_ok=True)
         print(f"Wrote {pdf}: {count_pages(pdf)} pages, main body {body_pages} "
               f"{'(OK, limit 4)' if body_pages and body_pages <= 4 else '(OVER the 4-page limit!)'}")
+        # keep the upload copy in sync with the build
+        upload = ROOT / "submission" / "group" / pdf.name
+        upload.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(pdf, upload)
+        print(f"Copied to {upload}")
     else:
         print(f"Wrote {out} (open it in a browser and print to PDF)")
     if missing:
