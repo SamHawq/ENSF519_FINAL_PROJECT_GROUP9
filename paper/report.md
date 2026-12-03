@@ -78,9 +78,9 @@ There is no data augmentation: paraphrasing or back-translation would change exa
 separate human and GPT-2 text.
 
 **Splits.** Two categories, *Movies & TV* and *Tools & Home Improvement*, are used only for testing (held-out set).
-The other eight are split 70/15/15 into train/val/test, stratified on category×label (seed 519). Every
-hyper-parameter, early-stopping decision and threshold uses validation data only; both test sets were used once, for
-the final numbers.
+The other eight are split 70/15/15 into train/val/test, stratified on category×label (seed 519). The vocabulary and TF-IDF are fit on training text only. Every hyper-parameter,
+early-stopping decision and threshold is chosen on validation data; test metrics are logged for every run, but no
+selection step reads them.
 
 | Split               | Reviews         | OR               | CG               | Categories |
 |---------------------|----------------:|-----------------:|-----------------:|-----------:|
@@ -119,24 +119,25 @@ validation F1 (Appendix). It sees which words occur, not their order beyond bigr
 ### D. Training protocol (shared)
 
 All models are written in PyTorch [10] and trained on one {{hw}} in fp32 (this card's fp16 kernels produced NaN
-losses, so mixed precision is disabled). TextCNN and the MLP use AdamW [6] (weight decay 0.01) for up to 15 epochs with
-early stopping (patience 4) on validation F1, keeping the best epoch; DistilBERT keeps its best of 2 epochs. For
-TextCNN we ran an equal learning-rate search for each optimizer (4 values each, seed 0, validation F1): AdamW {1e-4,
-3e-4, 1e-3, 3e-3} → {{cnn_lr}}; momentum SGD (0.9, L2 1e-4) {0.01, 0.03, 0.1, 0.3} → {{sgd_lr}}. The decision
-threshold is the value in [0.05, 0.95] that maximizes validation F1. Every selected model is retrained with seeds 0,
-1 and 2; we report mean ± standard deviation. Code, configs, seeds and checkpoints are in the repository;
-`python main.py evaluate` reproduces Table I from the saved checkpoints.
+losses, so mixed precision is disabled). TextCNN (batch 64) and the MLP (batch 256, AdamW [6], lr 1e-3, weight decay
+0.01) clip gradients at 5 and train for up to 15 epochs with early stopping (patience 4) on validation F1 at threshold
+0.5, keeping the best epoch; DistilBERT keeps its best of 2 epochs. For TextCNN we ran an equal learning-rate search
+for each optimizer (4 values each, seed 0, validation F1): AdamW (weight decay 0.01) {1e-4, 3e-4, 1e-3, 3e-3} →
+{{cnn_lr}}; momentum SGD (0.9, L2 1e-4) {0.01, 0.03, 0.1, 0.3} → {{sgd_lr}}. The decision threshold is the value in
+[0.05, 0.95] that maximizes validation F1. Every selected model is retrained with seeds 0, 1 and 2; we report mean ±
+sample standard deviation. Code, configs, seeds and checkpoints are in the repository; `python main.py evaluate`
+reproduces Table I from the saved checkpoints.
 
 ## V. Experiments and Results
 
 [[TABLE_RESULTS: Mean over 3 seeds (F1 ± std); % for the CG class at the validation-chosen threshold. False flag =
 genuine reviews flagged as CG. Train min = wall-clock minutes for one full training run on the {{hw}}; s / 1k rev. =
-seconds to score 1,000 test reviews. Both test sets were used only once.]]
+seconds to score 1,000 test reviews.]]
 
-[[FIGURE paper_curves.png: Training (solid) and validation (dashed) cross-entropy for each model and seed, and
-validation F1 per epoch. DistilBERT's training loss is a running average every 100 steps. The MLP overfits after one
-epoch; TextCNN-AdamW's validation loss is lowest at epochs 4–6 and then rises while validation F1 still improves
-slightly; SGD converges more slowly and its validation curve is the noisiest.]]
+[[FIGURE paper_curves.png: Training (solid) and validation (dashed) cross-entropy for each model and seed; right:
+validation F1 per epoch (threshold 0.5). DistilBERT's training loss is a running average every 100 steps. The MLP
+overfits after one epoch; TextCNN-AdamW's validation loss is lowest at epochs 4–6 and then rises while validation F1
+still improves slightly; SGD converges more slowly and its validation F1 is the noisiest.]]
 
 **Comparison (Table I).** All models are trained and tested on identical splits and selected only on validation
 data, so the comparison is fair. In-domain, TextCNN beats the baseline by {{cnn_test_f1m}} vs {{mlp_test_f1m}} F1,
@@ -149,10 +150,20 @@ models flag fewer genuine reviews on held-out categories than in-domain (held-ou
 **Threshold shift and lost ranking.** Part of the held-out drop is calibration. TextCNN's held-out ROC-AUC is
 {{cnn_ho_auc}}% (vs {{cnn_test_auc}}% in-domain), and if the threshold were re-tuned on held-out data (a diagnostic
 only; not used for any reported number) its held-out F1 would be {{cnn_oracle}} (baseline {{mlp_oracle}},
-DistilBERT {{db_oracle}}). Re-tuning thus recovers about {{cnn_recover}}% of TextCNN's gap and {{mlp_recover}}% of
-the baseline's; the rest is genuinely weaker ranking on unseen categories. Scores of reviews from a new category
-shift toward "original" (held-out recall falls far more than precision), so a threshold tuned on known categories
-becomes too strict.
+DistilBERT {{db_oracle}}). Re-tuning thus recovers at most about {{cnn_recover}}% of TextCNN's gap and
+{{mlp_recover}}% of the baseline's; this is an upper bound, because the same labels choose and score the threshold.
+The rest is genuinely weaker ranking on unseen categories. Scores of reviews from a new category shift toward
+"original" (held-out recall falls far more than precision), so a threshold tuned on known categories becomes too
+strict.
+
+**Robustness checks** (`python main.py audit`, Appendix). *Padding:* TextCNN max-pools over every position, padding
+included, and was scored in batches of 64, so a review's score can depend on its batch. Re-scoring each review alone
+(threshold re-tuned on validation scored the same way) flips {{pad_flip_range}}% of predictions and gives F1
+{{cnn_test_f1_unpad}} in-domain and {{cnn_ho_f1_unpad}} held-out (Table I: {{cnn_test_f1m}}, {{cnn_ho_f1m}}). Table I
+therefore flatters TextCNN by under one point; it still clearly beats the baseline and trails DistilBERT. *Near-duplicates:* {{nd_groups}} groups of reviews
+that differ only in case or punctuation span two splits (train–val and val–test; none train–test), and
+{{nd_test}} test reviews share their first 20 words with a training review ({{nd_heldout}} held-out). Removing them
+changes any model's test F1 by at most {{nd_change_max}} points.
 
 **Optimizer ablation (TextCNN).** With equal learning-rate budgets, validation F1 over the grid was AdamW
 {{cnn_lrgrid}} and SGD {{sgd_lrgrid}} (%). AdamW is robust: all four learning rates are within one point of its
@@ -162,15 +173,17 @@ within about one standard deviation over seeds. AdamW gets there faster (best ep
 {{sgd_epoch}}) and more smoothly: its validation loss changes by {{cnn_osc}} per epoch on average against
 {{sgd_osc}} for SGD (Fig. 1). A plausible reason: AdamW scales each parameter's step by its own gradient history,
 which suits sparse embedding gradients where rare words get few, noisy updates, whereas SGD needs one global step
-size that suits all of them.
+size that suits all of them. Two caveats: the configurations also differ in regularization (decoupled weight decay
+0.01 vs L2 1e-4), so this compares optimizer-plus-regularization settings; and SGD's best rate is the lowest one
+tested, so a lower rate might have helped it.
 
 [[FIGURE paper_errors.png: Error analysis on the test and held-out sets (mean over seeds). Left: F1 per category;
 starred categories were never seen in training. Right: F1 by review length.]]
 
 **Error analysis (Fig. 2).** *Movies & TV* is the hardest category for the baseline and TextCNN (F1
 {{mlp_movies}} and {{cnn_movies}}) but not for DistilBERT ({{db_movies}}, within a point of its other categories).
-Its reviews discuss plots and actors, a vocabulary unlike the eight training categories, which hurts models that
-learn words only from our training set; *Tools & Home Improvement* resembles the seen *Home & Kitchen* and stays near
+Its reviews discuss plots and actors, a vocabulary unlike the eight training categories, which plausibly hurts models
+that learn words only from our training set (a hypothesis we did not test directly); *Tools & Home Improvement* resembles the seen *Home & Kitchen* and stays near
 in-domain accuracy (TextCNN {{cnn_tools}}). Length matters more than star rating: reviews under 20 words reach only
 {{cnn_short}} F1 for TextCNN ({{db_short}} for DistilBERT), against {{cnn_long}} for 50–99 words, because a short
 review carries little stylistic evidence. Inspecting the most confident mistakes shows two patterns. The false
@@ -195,20 +208,23 @@ automatically: even the best model flags {{db_ho_ffr}}–{{db_test_ffr}}% of gen
 recommended detector: it is the most accurate and loses almost nothing on unseen categories, and fine-tuning took
 under 10 minutes on a consumer GPU. For very high-volume or CPU-only serving, TextCNN is the cost-effective
 fallback: it scores 1,000 reviews in about {{cnn_infer}} s against {{db_infer}} s for DistilBERT on the same card.
-In both cases, re-tune the threshold for each new product category on a few hundred moderator-labelled reviews: our
-oracle diagnostic shows that this recovers about {{cnn_recover}}% of TextCNN's held-out gap. Treat reviews under 20
-words as low-confidence.
+In both cases, choose the threshold for each new product category on a separate set of moderator-labelled reviews:
+our oracle diagnostic bounds the benefit at about {{cnn_recover}}% of TextCNN's held-out gap. Expect lower precision
+in production than here, because generated reviews will be rarer than in this balanced dataset. Score TextCNN with
+padding masked. Treat reviews under 20 words as low-confidence.
 
 **Limitations and risks.** (1) All CG reviews come from GPT-2 with one decoding setup; a detector tuned to GPT-2
 artefacts may fail on modern LLMs or on human-written fraud, so these results do not establish reliability there.
 (2) We tested two held-out categories; a wider leave-one-category-out study would give tighter conclusions. (3)
 DistilBERT used one setting from the course recipe (2 epochs, no hyper-parameter search), so its numbers are a lower
-bound; TextCNN received a learning-rate search but no architecture search. (4) A false flag targets a real customer;
+bound; TextCNN received a learning-rate search and the MLP an architecture search. The models also differ in size and
+tokenization, so the comparison cannot isolate the effect of pretraining alone. (4) A false flag targets a real customer;
 the risk falls more on writers of short or formulaic reviews, including non-native writers, so flagged reviews need
 human judgement and an appeal path.
 
-**Future work.** Evaluate on reviews generated by current LLMs; per-category threshold calibration; character or
-WordPiece input for TextCNN so repeated rare tokens are visible; and ensembling TextCNN with DistilBERT.
+**Future work.** Mask padding in TextCNN's pooling and retrain; group near-duplicate reviews before splitting;
+evaluate on reviews generated by current LLMs; per-category threshold calibration on separate labelled data;
+character or WordPiece input for TextCNN so repeated rare tokens are visible; and ensembling TextCNN with DistilBERT.
 
 ## VII. Conclusion
 
@@ -216,7 +232,7 @@ A from-scratch TextCNN ({{cnn_test_f1m}} F1 in-domain) and a fine-tuned DistilBE
 GPT-2-generated reviews well, and both clearly beat a TF-IDF MLP on product categories never seen in training, where
 DistilBERT loses almost nothing ({{db_ho_f1m}}) and TextCNN about {{cnn_gap}} points. Pretraining therefore buys
 most of its value in robustness to new categories, at about {{db_slow}}× the inference cost. Part of TextCNN's
-held-out loss is a shifted decision threshold that a small labelled sample per category can fix. AdamW and momentum
+held-out loss is a shifted decision threshold, which per-category calibration on labelled data may reduce. AdamW and momentum
 SGD reach similar TextCNN accuracy, but AdamW converges faster and needs far less learning-rate tuning. For
 MapleMarket we recommend DistilBERT as a calibrated detector that routes reviews to human moderators rather than
 deleting them.
@@ -236,12 +252,8 @@ with your problem statement: TextCNN (scratch) vs fine-tuned DistilBERT, with th
 - **Held-out category test — kept and extended.** Two categories are never seen in training (§III), and we added an
   analysis of why performance drops there (threshold shift, §V) and per-category F1 (Fig. 2).
 
-## Contribution Statement (not counted)
-
-*[To be completed by the group; must match the individual reflections.]* Samiul Haque: [e.g., data pipeline,
-TextCNN, experiments]. Emmanuel Idoro: [e.g., DistilBERT fine-tuning, Sections II–IV]. Erioluwa Olubadejo: [e.g.,
-TF-IDF baseline, error analysis, Sections V–VI]. **AI tool use:** Claude Code (Anthropic) was used to help write the
-code and to draft this report; the group reviewed, ran and is responsible for all code, results and text.
+<!-- The contribution statement is written in paper/contribution_statement.md (also copied into results/REPORT.md). -->
+{{contribution_statement}}
 
 ## References (not counted)
 
@@ -290,6 +302,16 @@ https://huggingface.co/distilbert/distilbert-base-uncased
 **Baseline MLP architecture search** (validation F1 %, seed 0): {{mlp_grid}}.
 
 **TextCNN learning-rate search** (validation F1 %, seed 0): AdamW {{cnn_lrgrid}}; momentum SGD {{sgd_lrgrid}}.
+
+**Accuracy** (%, in-domain / held-out): baseline {{mlp_test_acc}} / {{mlp_ho_acc}}; TextCNN {{cnn_test_acc}} /
+{{cnn_ho_acc}}; TextCNN-SGD {{sgd_test_acc}} / {{sgd_ho_acc}}; DistilBERT {{db_test_acc}} / {{db_ho_acc}}.
+
+**Robustness checks** (`python main.py audit`; `results/audit_*.csv`). TextCNN scored one review at a time, threshold
+re-tuned on validation scored the same way (F1 %, in-domain / held-out): AdamW {{cnn_test_f1_unpad}} /
+{{cnn_ho_f1_unpad}} (predictions flipped {{cnn_test_flip}}% / {{cnn_ho_flip}}%); SGD {{sgd_test_f1_unpad}} /
+{{sgd_ho_f1_unpad}} ({{sgd_test_flip}}% / {{sgd_ho_flip}}%). Near-duplicates: text lower-cased and stripped to letters
+and digits; {{nd_groups}} groups span two splits; {{nd_test}} test and {{nd_heldout}} held-out reviews match a training
+review exactly or in their first 20 words. Without them, test F1 changes by at most {{nd_change_max}} points.
 
 **Additional metrics** (ROC-AUC %, in-domain / held-out): baseline {{mlp_test_auc}} / {{mlp_ho_auc}}; TextCNN
 {{cnn_test_auc}} / {{cnn_ho_auc}}; TextCNN-SGD {{sgd_test_auc}} / {{sgd_ho_auc}}; DistilBERT {{db_test_auc}} /

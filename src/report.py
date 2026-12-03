@@ -156,7 +156,7 @@ def plot_paper_figures(runs, ea):
     with plt.rc_context({"font.size": 10.5, "axes.titlesize": 10.5,
                          "axes.labelsize": 10.5, "xtick.labelsize": 10.5,
                          "ytick.labelsize": 10.5, "legend.fontsize": 10.5}):
-        fig, axes = plt.subplots(1, len(types), figsize=(7.2, 2.3), squeeze=False)
+        fig, axes = plt.subplots(1, len(types) + 1, figsize=(7.2, 2.35), squeeze=False)
         for ax, mt in zip(axes[0], types):
             for r in sorted((r for r in runs if r["model_type"] == mt), key=lambda r: r["seed"]):
                 h = r["history"]
@@ -174,9 +174,26 @@ def plot_paper_figures(runs, ea):
             ax.locator_params(axis="x", nbins=3, integer=True)
             ax.spines[["top", "right"]].set_visible(False)
         axes[0, 0].set_ylabel("Loss")
-        fig.legend([Line2D([], [], color="black"), Line2D([], [], color="0.45", ls="--")],
-                   ["Training", "Validation"], loc="upper center", ncol=2, frameon=False,
-                   bbox_to_anchor=(0.5, 1.02))
+        # last panel: validation F1 per epoch (threshold 0.5), one line style per model
+        ax = axes[0, -1]
+        f1_styles = {"mlp": ("-", "o"), "cnn_adamw": ("--", "s"), "cnn_sgd": ("-.", "^"), "distilbert": (":", "D")}
+        for mt in types:
+            for i, r in enumerate(r for r in runs if r["model_type"] == mt):
+                vf = r["history"]["val_f1"]
+                ls, mk = f1_styles[mt]
+                ax.plot(np.arange(1, len(vf) + 1), vf, color="black", ls=ls, lw=0.9,
+                        marker=mk if mt == "distilbert" else None, ms=3, markerfacecolor="white",
+                        label=names[mt] if i == 0 else None)
+        ax.set_title("Val. F1")
+        ax.set_xlabel("Epoch")
+        ax.locator_params(axis="y", nbins=3)
+        ax.locator_params(axis="x", nbins=3, integer=True)
+        ax.spines[["top", "right"]].set_visible(False)
+        handles, labels = ax.get_legend_handles_labels()
+        fig.legend([Line2D([], [], color="black"), Line2D([], [], color="0.45", ls="--")] + handles,
+                   ["Training loss", "Validation loss"] + [f"{l} (F1)" for l in labels],
+                   loc="upper center", ncol=6, frameon=False, bbox_to_anchor=(0.5, 1.03),
+                   fontsize=8, handlelength=2.2, columnspacing=0.9)
         fig.tight_layout(rect=(0, 0, 1, 0.88), pad=0.4, w_pad=0.7)
         config.FIG_DIR.mkdir(parents=True, exist_ok=True)
         fig.savefig(config.FIG_DIR / "paper_curves.png", dpi=200)

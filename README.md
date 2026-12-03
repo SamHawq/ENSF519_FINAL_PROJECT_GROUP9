@@ -13,19 +13,17 @@ The group report is `paper/ENSF519_Group9_Report.pdf`, built from the results by
 
 ## What to submit
 
-- **Group report dropbox:** upload `submission/group/ENSF519_Group9_Report.pdf` once for the group.
+- **Group report dropbox:** upload `submission/group/ENSF519_Group9_Report.pdf` (a copy of
+  `paper/ENSF519_Group9_Report.pdf`) once for the group.
 - **Individual reflection dropbox:** each student uploads only their own PDF from
-  `submission/individual/`. Each reflection is one page. The group contribution statement uses
-  approximately 30% for Emmanuel and 35% each for Samiul and Erioluwa.
-- **Code dropbox:** submit this repository's `PC-results` branch link, or a ZIP containing the same
-  code, data and required model artifacts. The TAs must be able to access it.
+  `submission/individual/`. Each reflection is one page and must match the contribution statement
+  (`paper/contribution_statement.md`).
+- **Code dropbox:** submit a link to this repository's final branch, or a ZIP containing the same
+  code, data and checkpoints. The TAs must be able to access it.
 
-The `submission/` folder contains only the four PDFs for upload. Markdown, HTML and Word sources
-are not additional reflection submissions. Each author should check that their reflection describes
-their own experience before uploading it.
-
-**Outstanding code deliverable:** trained checkpoints are not included in this branch yet. Supply
-them before submitting Part B; the saved prediction CSVs do not replace trained weights.
+**Trained checkpoints** (678 MB) are too large for GitHub. Download them from
+https://drive.google.com/file/d/1rc8nqsXoe93s7igth448OM-vkpIFsqJD/view?usp=sharing and unzip so
+that the files sit directly in `checkpoints/` (contents listed below).
 
 ## What is implemented
 
@@ -61,10 +59,12 @@ src/metrics.py          accuracy / precision / recall / F1 / ROC-AUC, validation
 src/experiments.py      searches, optimiser comparison, final multi-seed runs, checkpoint saving
 src/evaluate.py         re-scores saved checkpoints without training
 src/report.py           tables, figures, error analysis -> results/REPORT.md
-paper/                  group report: template, build script, PDF
+src/audit.py            post-hoc checks: TextCNN padding effect, cross-split near-duplicates
+paper/                  group report: report.md (text), report_style.css, contribution_statement.md,
+                        build_paper.py, PDF
 data/                   the dataset CSV (15 MB) and the exact splits used (data/splits/)
-checkpoints/            REQUIRED BEFORE SUBMISSION: trained weights for all final runs,
-                        fitted vocabulary / TF-IDF vectoriser, DistilBERT tokenizer
+checkpoints/            trained weights for all final runs, fitted vocabulary / TF-IDF vectoriser,
+                        DistilBERT tokenizer (download link above; not in git)
 results/                run logs (JSON), summary.csv, figures, error analysis, REPORT.md
 ```
 
@@ -94,10 +94,11 @@ used for the reported results are in `data/splits/` and `prepare` regenerates th
 
 ## Reproducing the main results table
 
-**From the saved checkpoints, after the checkpoint bundle has been supplied:**
+**From the saved checkpoints (no training; DistilBERT inference takes a while on CPU):**
 
 ```bash
 python main.py evaluate         # prints test / held-out accuracy and F1 per model, mean +/- std over 3 seeds
+python main.py audit            # padding and near-duplicate checks reported in the paper (results/audit_*)
 ```
 
 **From scratch:**
@@ -120,8 +121,8 @@ Seeds: data split 519; searches seed 0; final runs seeds 0, 1, 2. Selected hyper
 recorded in `results/selection.json`. CPU training is not bit-for-bit deterministic across machines,
 so retrained numbers can differ from the reported ones in the second decimal place.
 
-`checkpoints/` is excluded from git (`.gitignore`) and has not yet been delivered with this branch.
-The final code submission must include the 12 weights below and their preprocessing files:
+`checkpoints/` is excluded from git (`.gitignore`) because the files are too large for GitHub. The
+download bundle contains the 12 final weights and their preprocessing files:
 
 ```text
 checkpoints/final_cnn_adamw_lr0.001_s0.pt  (also seeds 1 and 2)
@@ -133,8 +134,7 @@ checkpoints/tfidf_vectorizer.joblib
 checkpoints/distilbert_tokenizer/
 ```
 
-Include these in the submission ZIP. For artifacts larger than 200 MB, the guide also permits
-accessible download links or download scripts. `python main.py evaluate` requires this bundle.
+`python main.py evaluate` and `python main.py audit` need this bundle.
 
 ## Outputs
 
@@ -146,6 +146,8 @@ accessible download links or download scripts. `python main.py evaluate` require
 - `results/selection.json`: hyper-parameters selected on validation data
 - `results/predictions/*.csv.gz`: per-review probabilities for the final runs
 - `results/checkpoint_eval.csv`: per-checkpoint scores from `python main.py evaluate`
+- `results/audit_padding.csv`, `results/audit_neardup.csv`, `results/audit_summary.json`: the
+  robustness checks from `python main.py audit`
 - `checkpoints/final_*.pt`: one checkpoint per final run (weights, constructor arguments, training
   config, validation-chosen threshold); `vocab.json` and `tfidf_vectorizer.joblib` hold the fitted
   preprocessing
@@ -159,6 +161,9 @@ accessible download links or download scripts. `python main.py evaluate` require
   epochs without improvement.
 - **SGD weight decay.** AdamW uses decoupled weight decay of 1e-2. SGD uses L2 of 1e-4, the
   conventional value, because applying 1e-2 L2 together with momentum regularises much more strongly.
+- **TextCNN padding.** TextCNN max-pools over all positions, padding included, and the final runs
+  scored it in batches of 64, so a review's score can depend on its batch. `python main.py audit`
+  measures the effect (under one F1 point; see the report). Masking padding before pooling is the fix.
 - **Limitations.** The CG reviews come from GPT-2, so the models may learn artefacts specific to
   GPT-2. These results do not show that the models are reliable on newer generators or on fraud
   written by humans.
@@ -182,8 +187,7 @@ Services*, 64, 102771. https://osf.io/tyue9/ (documentation: https://github.com/
 Matplotlib, joblib, Hugging Face Transformers. The report PDF is printed with a headless browser.
 
 **AI tool use.** Claude Code (Anthropic) was used to help write the code in this repository (data
-pipeline, models, training/evaluation scripts, report generation), this README, and to draft the group
-report. The group reviewed,
-ran and is responsible for all code and results.
-
-ChatGPT also assisted with the repository review, reflection wording, report editing and monochrome figures. The group is responsible for verifying the submitted work.
+pipeline, models, training/evaluation scripts, report generation, the audit), this README, and to draft
+and revise the group report. ChatGPT assisted with the repository review, reflection wording, report
+editing and the monochrome figures. The group reviewed, ran and is responsible for all code, results and
+submitted text.

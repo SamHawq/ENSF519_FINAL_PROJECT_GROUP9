@@ -7,7 +7,8 @@
     python main.py distilbert         # optional pretrained transformer (needs `transformers`, GPU advised)
     python main.py report             # tables, figures, error analysis -> results/REPORT.md
     python main.py evaluate           # re-score saved checkpoints on test + held-out (no training)
-    python main.py all                # prepare + search-mlp + search-cnn + final + report
+    python main.py audit              # padding and near-duplicate checks of the reported results (no training)
+    python main.py all               # prepare + search-mlp + search-cnn + final + report
 
 Add --quick to any command for a fast smoke test on a subsample (written to results_quick/).
 """
@@ -35,7 +36,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("command", nargs="?", default="all",
                     choices=["prepare", "search-mlp", "search-cnn", "final", "distilbert", "report",
-                             "evaluate", "all"],
+                             "evaluate", "audit", "all"],
                     help="stage to run (default: all; finished runs are reused, so this is fast once trained)")
     ap.add_argument("--quick", action="store_true", help="subsample + 2 epochs smoke test")
     ap.add_argument("--force", action="store_true", help="retrain runs even if saved results exist")
@@ -75,6 +76,9 @@ def main():
     if args.command == "evaluate":
         from src.evaluate import evaluate_checkpoints
         evaluate_checkpoints()
+    if args.command == "audit":
+        from src.audit import run_audit
+        run_audit()
 
 
 if __name__ == "__main__":

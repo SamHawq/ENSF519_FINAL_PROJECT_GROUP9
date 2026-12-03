@@ -30,6 +30,7 @@ from src.report import convergence_stats, load_runs  # noqa: E402
 
 PAPER = ROOT / "paper"
 KEYS = {"mlp": "mlp", "cnn_adamw": "cnn", "cnn_sgd": "sgd", "distilbert": "db"}
+# fallback install locations, used only if no browser is set in $REPORT_BROWSER or found on PATH
 EDGE = [r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
         r"C:\Program Files\Google\Chrome\Application\chrome.exe",
         "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
@@ -130,19 +131,43 @@ def collect() -> dict:
         print("WARNING: final runs were trained on different hardware:", hw)
     v["hw"] = " / ".join(hw)
     v["hw_short"] = "GPU" if all(x.get("device") == "cuda" for x in runs) else "CPU"
+    audit_keys(v)
     return v
+
+
+def audit_keys(v: dict) -> None:
+    """Numbers from `python main.py audit` (padding and near-duplicate checks), if it has been run."""
+    pad_csv, nd_csv = config.RESULTS_DIR / "audit_padding.csv", config.RESULTS_DIR / "audit_neardup.csv"
+    if pad_csv.exists():
+        pad = pd.read_csv(pad_csv)
+        for mt, k in (("cnn_adamw", "cnn"), ("cnn_sgd", "sgd")):
+            p = pad[pad.model_type == mt]
+            for s, sk in (("test", "test"), ("heldout", "ho")):
+                v[f"{k}_{sk}_f1_unpad"] = pct(p[f"{s}_f1_unpadded"].mean())
+                v[f"{k}_{sk}_flip"] = pct(p[f"{s}_flip_rate"].mean())
+        v["pad_flip_range"] = (f"{pct(pad[['test_flip_rate', 'heldout_flip_rate']].mean().min())}–"
+                               f"{pct(pad[['test_flip_rate', 'heldout_flip_rate']].mean().max())}")
+    if nd_csv.exists():
+        nd = pd.read_csv(nd_csv)
+        summ = json.loads((config.RESULTS_DIR / "audit_summary.json").read_text())["neardup"]
+        v["nd_groups"] = len(summ["cross_split_groups"])
+        v["nd_test"] = summ["flagged"]["test"]
+        v["nd_heldout"] = summ["flagged"]["heldout"]
+        change = 100 * (nd["test_f1_without_flagged"] - nd["test_f1"])
+        v["nd_change_max"] = f"{change.abs().max():.2f}"
 
 
 def results_rows(v) -> str:
     rows = []
     for mt, k in KEYS.items():
-        name = {"mlp": "TF-IDF MLP baseline", "cnn": "TextCNN + AdamW",
-                "sgd": "TextCNN + SGD", "db": "DistilBERT"}[k]
+        name = {"mlp": "Baseline: TF-IDF MLP", "cnn": "<b>Model 1: TextCNN</b> (AdamW)",
+                "sgd": "&nbsp;&nbsp;ablation: TextCNN, SGD", "db": "<b>Model 2: DistilBERT</b>"}[k]
         if f"{k}_test_f1" not in v:
-            rows.append(f"<tr><td>{name}</td><td colspan=5 class=c><i>pending</i></td></tr>")
+            rows.append(f"<tr><td>{name}</td><td colspan=11 class=c><i>pending</i></td></tr>")
             continue
-        cells = [v[f"{k}_params"], v[f"{k}_train"], v[f"{k}_infer"],
-                 v[f"{k}_test_f1"], v[f"{k}_ho_f1"]]
+        cells = [v[f"{k}_params"], v[f"{k}_train"], v[f"{k}_infer"], v[f"{k}_test_f1"], v[f"{k}_test_p"],
+                 v[f"{k}_test_r"], v[f"{k}_test_ffr"], v[f"{k}_ho_f1"], v[f"{k}_ho_p"], v[f"{k}_ho_r"],
+                 v[f"{k}_ho_ffr"]]
         rows.append(f"<tr><td>{name}</td>" + "".join(f"<td>{c}</td>" for c in cells) + "</tr>")
     return "\n".join(rows)
 
@@ -229,8 +254,19 @@ def render(src: str, v: dict, body_only: bool = False) -> str:
             + "\n".join(body) + "\n" + html_back + "\n</body>\n</html>\n")
 
 
+def find_browser() -> str | None:
+    """A Chromium-based browser for printing: $REPORT_BROWSER, then one on PATH, then usual install paths."""
+    import os
+    if os.environ.get("REPORT_BROWSER"):
+        return os.environ["REPORT_BROWSER"]
+    for name in ("msedge", "chrome", "google-chrome", "chromium", "chromium-browser"):
+        if shutil.which(name):
+            return shutil.which(name)
+    return next((e for e in EDGE if Path(e).exists()), None)
+
+
 def print_pdf(html_path: Path, pdf: Path) -> bool:
-    exe = next((e for e in EDGE if Path(e).exists()), None)
+    exe = find_browser()
     if not exe:
         return False
     pdf.unlink(missing_ok=True)

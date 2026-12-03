@@ -268,4 +268,4 @@ We worked together and discussed the model choices, experiments, and findings as
 
 **Erioluwa Olubadejo (approximately 35%):** Contributed to the TF-IDF MLP baseline, error analysis by category, length and rating in `src/report.py`, and the Results, Discussion, and Conclusion sections of the report (Sections V–VII), including the recommendation to MapleMarket.
 
-**AI tool use:** Claude Code (Anthropic) helped with the project code, README, and original report draft. ChatGPT helped review the repository and results, draft and edit the reflection wording, and revise the report, figures and contribution statement. The group is responsible for checking the code, results, and submitted text.
+**AI tool use:** Claude Code (Anthropic) helped with the project code, README, the report draft and its final revision, and the post-hoc padding and near-duplicate audit (`src/audit.py`). ChatGPT helped review the repository and results, draft and edit the reflection wording, and revise the report, figures and contribution statement. The group is responsible for checking the code, results, and submitted text.
