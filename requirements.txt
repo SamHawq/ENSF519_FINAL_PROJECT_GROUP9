@@ -1,4 +1,4 @@
-# Versions used to produce the reported results (Python 3.12.8, CPU).
+# Project environment pins (Python 3.12); run JSONs record the training hardware.
 torch==2.14.0
 numpy==1.26.4
 pandas==2.2.3
@@ -6,3 +6,5 @@ scikit-learn==1.5.2
 matplotlib==3.10.0
 joblib
 transformers==4.57.6
+Markdown>=3.6,<4
+reportlab>=4.2,<5

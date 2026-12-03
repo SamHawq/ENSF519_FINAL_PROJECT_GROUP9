@@ -1,189 +1,151 @@
 # Detecting Computer-Generated Product Reviews
 
-ENSF 519 Final Project, Group 9 (Samiul Haque, Emmanuel Idoro, Erioluwa Olubadejo).
+ENSF 519 Final Project, Group 9: Samiul Haque, Emmanuel Idoro and Erioluwa Olubadejo.
 
-MapleMarket, a hypothetical online marketplace, wants to flag computer-generated (CG) reviews so
-moderators can check them. This repository implements the experiments in
-`ENSF 519 Final Project Proposal.pdf`, updated after TA feedback: **Model 1 is a TextCNN trained from
-scratch, Model 2 is a fine-tuned DistilBERT, and the TF-IDF MLP is the baseline.** A prediction says
-where a review came from (human or GPT-2). It says nothing about whether the review is honest.
+We compare TextCNN trained from scratch, fine-tuned DistilBERT and a TF-IDF MLP baseline.
+The task is to identify GPT-2-generated reviews so a moderator can check them. A prediction
+does not establish whether a review is truthful.
 
-The group report is `paper/ENSF519_Group9_Report.pdf`, built from the results by
-`python paper/build_paper.py`.
+This branch, `group9-submission`, brings the report and reflections together with the saved
+`PC-results` experiments. The reported runs used an NVIDIA GeForce GTX 1660 SUPER in fp32.
+The separate `Model-testing` branch contains CPU runs; those results are not combined here.
+The existing `main.py`, `src/`, `data/` and `results/` layout is retained.
 
-## What to submit
+## Start here
 
-- **Group report dropbox:** upload `submission/group/ENSF519_Group9_Report.pdf` once for the group.
-- **Individual reflection dropbox:** each student uploads only their own PDF from
-  `submission/individual/`. Each reflection is one page. The group contribution statement uses
-  approximately 30% for Emmanuel and 35% each for Samiul and Erioluwa.
-- **Code dropbox:** submit this repository's `PC-results` branch link, or a ZIP containing the same
-  code, data and required model artifacts. The TAs must be able to access it.
-
-The `submission/` folder contains only the four PDFs for upload. Markdown, HTML and Word sources
-are not additional reflection submissions. Each author should check that their reflection describes
-their own experience before uploading it.
-
-**Outstanding code deliverable:** trained checkpoints are not included in this branch yet. Supply
-them before submitting Part B; the saved prediction CSVs do not replace trained weights.
-
-## What is implemented
-
-| Proposal item | Where |
+| File or folder | What it is for |
 |---|---|
-| Fake Reviews Dataset (Salminen et al., 2022), ~40k Amazon reviews, OR vs CG | `src/data.py` (auto-download from OSF) |
-| Duplicate checks before splitting | `deduplicate()` drops empty texts, texts that appear under both labels, and exact duplicates (case-insensitive) |
-| Two categories held out for testing only | `config.HELDOUT_CATEGORIES` = Movies_and_TV, Tools_and_Home_Improvement |
-| 70/15/15 split of the other eight categories, stratified by label and category | `make_splits()` writes `data/splits/*.csv` |
-| Text-only inputs; category and rating used only for analysis | `src/text.py` |
-| **Model 1, TextCNN**: trainable random embeddings, filter widths 3/4/5, max pooling, dropout, binary classifier, cross-entropy, AdamW, up to 15 epochs | `src/models.py::TextCNN` |
-| **Model 2, DistilBERT** (pretrained `distilbert-base-uncased`, fine-tuned end to end: AdamW 2e-5, batch 16, warm-up + linear decay, 2 epochs, max 256 tokens) | `src/experiments.py::DistilBertClassifier`, `run_distilbert` |
-| **Baseline, TF-IDF MLP**: unigrams and bigrams (20k features), 2–3 hidden layers with BatchNorm, ReLU and dropout, one sigmoid output | `src/models.py::TfidfMLP` |
-| CNN input is padded token-ID sequences; DistilBERT input is WordPiece ids; MLP input is TF-IDF vectors | `SequenceBatches`, `SparseBatches` |
-| Settings and thresholds chosen on validation data only | `experiments.search_*`, `metrics.tune_threshold` |
-| Accuracy, plus precision, recall and F1 for the CG class (F1 is the main metric) | `src/metrics.py` (also ROC-AUC and the false-flag rate) |
-| AdamW vs momentum SGD on TextCNN, same LR search budget for each | `CNN_LR_GRID`: 4 learning rates per optimiser |
-| Training and validation loss curves for the convergence comparison | `results/figures/loss_curves_cnn_optimizers.png` |
-| Three seeds for the selected neural models, reported as mean ± std | `config.FINAL_SEEDS = (0, 1, 2)` |
-| Mixed precision and smaller batches to save memory | fp16 autocast and GradScaler turn on automatically when CUDA is available (not on GTX 16-series: fp32) |
-| Error analysis by category (incl. held-out), rating and length; truncation | `src/report.py`, `results/error_analysis_*.csv`, `results/errors_*.csv` |
+| [Group report PDF](paper/ENSF519_Group9_Report.pdf) | The group report to upload |
+| [Report text](paper/report.md) | Edit the report here |
+| [Group contributions](paper/contribution_statement.md) | Keep these roles consistent with the reflections |
+| [AI declaration](paper/ai_declaration.md) | Left blank for the group to complete before submission |
+| [Individual reflections](reflections/) | Each student edits their `.md` file and submits their `.pdf` |
+| `paper/report_style.css` | Report formatting |
+| `main.py` and `src/` | Data preparation, models, training, evaluation and analysis |
+| `data/` | Dataset and the saved train, validation, test and held-out splits |
+| `results/` | Saved run logs, predictions, figures and summary tables |
+| `checkpoints/` | Trained model files and fitted preprocessing; still needs supplying |
 
-## Repository layout
+There is one group report PDF, in `paper/`. Markdown files are editable sources, not extra
+submission files. `paper/report.html` is generated by the report builder; edit `paper/report.md`
+instead. `results/REPORT.md` is the detailed experiment analysis, separate from the group report.
 
-```
-main.py                 command-line entry point (all stages)
-src/config.py           paths, held-out categories, seeds
-src/data.py             download, de-duplication, train/val/test/held-out split
-src/text.py             tokenizer + vocabulary (TextCNN), TF-IDF (MLP), batching
-src/models.py           TextCNN and TfidfMLP (DistilBERT wrapper: src/experiments.py)
-src/train.py            training loop (AdamW / SGD, early stopping, mixed precision on GPU)
-src/metrics.py          accuracy / precision / recall / F1 / ROC-AUC, validation threshold tuning
-src/experiments.py      searches, optimiser comparison, final multi-seed runs, checkpoint saving
-src/evaluate.py         re-scores saved checkpoints without training
-src/report.py           tables, figures, error analysis -> results/REPORT.md
-paper/                  group report: template, build script, PDF
-data/                   the dataset CSV (15 MB) and the exact splits used (data/splits/)
-checkpoints/            REQUIRED BEFORE SUBMISSION: trained weights for all final runs,
-                        fitted vocabulary / TF-IDF vectoriser, DistilBERT tokenizer
-results/                run logs (JSON), summary.csv, figures, error analysis, REPORT.md
-```
+## Editing the documents
 
-## Setup
-
-Python 3.12 was used. Either:
+Run commands from the repository root after setting up Python below.
 
 ```bash
-conda env create -f environment.yml && conda activate ensf519-fakereviews
-# or
+python paper/build_paper.py
+python reflections/build_reflections.py
+```
+
+The first command builds `paper/report.html` and `paper/ENSF519_Group9_Report.pdf` from the
+report text, contributions, AI declaration and saved results. It needs Chrome, Edge or Chromium
+to print the PDF. The second command builds the three reflection PDFs from their Markdown files
+using ReportLab. Neither command trains the models.
+
+After editing, rebuild and open the PDFs. Check the page count, figures and tables, and make
+sure each person's contribution still matches their reflection.
+
+## Setup and data
+
+Use Python 3.12. Install the requirements with either option:
+
+```bash
 pip install -r requirements.txt
 ```
 
-Run all commands from this folder. The reported results were produced on one NVIDIA GeForce GTX 1660
-SUPER (6 GB) in fp32; the GPU used for each run is recorded in `results/runs/*.json` (`hardware`).
-A CUDA GPU is used automatically when present, with fp16 mixed precision except on GTX 16-series
-cards, whose fp16 kernels give NaN losses (`--no-amp` forces fp32 on any card). Everything also runs on
-CPU, only slower (DistilBERT about 2 h per seed). The first DistilBERT run downloads the pretrained
-checkpoint (~270 MB) from Hugging Face.
-
-## Data
-
-The dataset is included as `data/fake reviews dataset.csv`. If it is missing, `python main.py prepare`
-downloads it from OSF (https://osf.io/tyue9/, file https://osf.io/download/3vds7/). The exact splits
-used for the reported results are in `data/splits/` and `prepare` regenerates them identically
-(fixed seed 519).
-
-## Reproducing the main results table
-
-**From the saved checkpoints, after the checkpoint bundle has been supplied:**
-
 ```bash
-python main.py evaluate         # prints test / held-out accuracy and F1 per model, mean +/- std over 3 seeds
+conda env create -f environment.yml
+conda activate ensf519-fakereviews
 ```
 
-**From scratch:**
+The dataset is included as `data/fake reviews dataset.csv`, with the exact experiment splits
+in `data/splits/`. If the data is missing, `python main.py prepare` downloads it from
+[OSF](https://osf.io/tyue9/) and creates the splits using seed 519.
+
+Training uses CUDA when available and otherwise runs on CPU. GTX 16-series cards use fp32
+because fp16 produced non-finite losses; `--no-amp` also forces fp32. The first DistilBERT run
+downloads `distilbert-base-uncased` from Hugging Face. CPU training takes longer than GPU training.
+
+## Reproducing the results
+
+Once the checkpoint bundle has been supplied, evaluate the saved models with:
 
 ```bash
-python main.py all --force      # prepare -> MLP search -> CNN LR search -> 3-seed TextCNN/MLP runs -> report
-                                #   (about 30 min on a GTX 1660 SUPER)
-python main.py distilbert       # 3-seed DistilBERT fine-tuning (~15 min per seed on that GPU, ~2 h on CPU)
-python main.py report           # tables + figures with all models
-python paper/build_paper.py     # rebuild the group report PDF from the results
-python main.py all --quick      # ~3 min smoke test on a subsample (writes to results_quick/)
+python main.py evaluate
 ```
 
-You can also run each stage on its own: `prepare`, `search-mlp`, `search-cnn`, `final`, `report`,
-`evaluate`, `distilbert`. Every run is saved to `results/runs/*.json` with its seed, full training
-config, per-epoch curves and metrics. If a pipeline is interrupted, running it again resumes where it
-stopped. Use `--force` to retrain runs that already have saved results.
+This reports test and held-out accuracy and F1 across the three final seeds. Saved configurations
+are in `results/selection.json` and `results/runs/*.json`; the main table is in `results/summary.csv`.
+The data split uses seed 519, searches use seed 0, and final runs use seeds 0, 1 and 2.
 
-Seeds: data split 519; searches seed 0; final runs seeds 0, 1, 2. Selected hyper-parameters are
-recorded in `results/selection.json`. CPU training is not bit-for-bit deterministic across machines,
-so retrained numbers can differ from the reported ones in the second decimal place.
+To repeat training, work in a separate copy so the supplied run records are preserved:
 
-`checkpoints/` is excluded from git (`.gitignore`) and has not yet been delivered with this branch.
-The final code submission must include the 12 weights below and their preprocessing files:
+```bash
+python main.py all --force
+python main.py distilbert --force
+python main.py report
+python paper/build_paper.py
+```
+
+These commands prepare the data, search the MLP and CNN settings, train the selected models,
+fine-tune DistilBERT, and rebuild the analysis and report. Retrained numbers can vary across
+machines. `python main.py all --quick` runs a smaller check and writes to `results_quick/`.
+
+## Checkpoint files still needed
+
+Trained checkpoints are not included in this branch. Saved logs and prediction CSVs do not
+replace them. The code submission needs these 12 weights and their preprocessing files:
 
 ```text
-checkpoints/final_cnn_adamw_lr0.001_s0.pt  (also seeds 1 and 2)
-checkpoints/final_cnn_sgd_lr0.01_s0.pt     (also seeds 1 and 2)
-checkpoints/final_distilbert_lr2e-05_s0.pt (also seeds 1 and 2)
-checkpoints/final_mlp_h1024-256-64_d0.5_s0.pt (also seeds 1 and 2)
+checkpoints/final_cnn_adamw_lr0.001_s0.pt
+checkpoints/final_cnn_adamw_lr0.001_s1.pt
+checkpoints/final_cnn_adamw_lr0.001_s2.pt
+checkpoints/final_cnn_sgd_lr0.01_s0.pt
+checkpoints/final_cnn_sgd_lr0.01_s1.pt
+checkpoints/final_cnn_sgd_lr0.01_s2.pt
+checkpoints/final_distilbert_lr2e-05_s0.pt
+checkpoints/final_distilbert_lr2e-05_s1.pt
+checkpoints/final_distilbert_lr2e-05_s2.pt
+checkpoints/final_mlp_h1024-256-64_d0.5_s0.pt
+checkpoints/final_mlp_h1024-256-64_d0.5_s1.pt
+checkpoints/final_mlp_h1024-256-64_d0.5_s2.pt
 checkpoints/vocab.json
 checkpoints/tfidf_vectorizer.joblib
 checkpoints/distilbert_tokenizer/
 ```
 
-Include these in the submission ZIP. For artifacts larger than 200 MB, the guide also permits
-accessible download links or download scripts. `python main.py evaluate` requires this bundle.
+`checkpoints/` is excluded from Git. Add the bundle to the submission ZIP; for models larger
+than 200 MB, the guide also permits accessible download links or download scripts. The
+`evaluate` command requires this bundle.
 
-## Outputs
+## Before submission
 
-- `results/REPORT.md`: the full write-up, covering data statistics, the main results tables (in-domain
-  and held-out), the generalisation gap, compute cost, the optimiser comparison, the MLP architecture
-  search and the error analysis
-- `results/summary.csv`: per-model mean and std of every metric
-- `results/figures/`: F1 comparison, loss curves, LR search, confusion matrices
-- `results/selection.json`: hyper-parameters selected on validation data
-- `results/predictions/*.csv.gz`: per-review probabilities for the final runs
-- `results/checkpoint_eval.csv`: per-checkpoint scores from `python main.py evaluate`
-- `checkpoints/final_*.pt`: one checkpoint per final run (weights, constructor arguments, training
-  config, validation-chosen threshold); `vocab.json` and `tfidf_vectorizer.joblib` hold the fitted
-  preprocessing
+1. Complete `paper/ai_declaration.md`, then rebuild the group report.
+2. Have every group member confirm their contribution and individual reflection.
+3. Supply the checkpoint bundle and check that the evaluation command runs.
+4. Open the final PDFs and check them after the last edit.
 
-## Design notes
+Upload `paper/ENSF519_Group9_Report.pdf` once for the group. Each student uploads only their
+own reflection PDF from `reflections/` to the individual dropbox. For code, submit a ZIP or a
+link to the agreed final branch that the TAs can access. The code submission must include the
+data and model artifacts, or permitted download instructions. A repository link does not replace
+the required report and reflection PDF uploads.
 
-- **Thresholds.** Each run picks the decision threshold that maximises validation F1. That threshold
-  is then applied unchanged to the test and held-out sets. Metrics at 0.5 are also stored in the run
-  JSONs.
-- **Checkpointing.** Training keeps the epoch with the best validation F1 and stops early after 4
-  epochs without improvement.
-- **SGD weight decay.** AdamW uses decoupled weight decay of 1e-2. SGD uses L2 of 1e-4, the
-  conventional value, because applying 1e-2 L2 together with momentum regularises much more strongly.
-- **Limitations.** The CG reviews come from GPT-2, so the models may learn artefacts specific to
-  GPT-2. These results do not show that the models are reliable on newer generators or on fraud
-  written by humans.
+## Sources and acknowledgements
 
-## Acknowledgements and attribution
+- **Dataset:** Salminen et al. (2022), *Creating and detecting fake reviews of online products*,
+  Journal of Retailing and Consumer Services, 64, 102771. [Dataset](https://osf.io/tyue9/),
+  [dataset documentation](https://github.com/joolsa/FakeReviews).
+- **TextCNN:** Kim (2014), *Convolutional neural networks for sentence classification*, EMNLP.
+  The project's implementation is in `src/models.py`.
+- **DistilBERT:** Sanh et al. (2019), *DistilBERT, a distilled version of BERT: smaller, faster,
+  cheaper and lighter*, arXiv:1910.01108. We reuse Hugging Face's
+  [distilbert-base-uncased](https://huggingface.co/distilbert/distilbert-base-uncased) weights,
+  tokenizer and model class through Transformers.
+- **Libraries:** PyTorch, NumPy, pandas, scikit-learn, Matplotlib, joblib and Hugging Face
+  Transformers; Markdown and ReportLab for document generation. A browser prints the report PDF.
+- **AI use:** the group must complete [the AI declaration](paper/ai_declaration.md) before submitting.
 
-**Dataset.** Fake Reviews Dataset, Salminen, J., Kandpal, C., Kamel, A. M., Jung, S.-G., & Jansen, B. J.
-(2022). Creating and detecting fake reviews of online products. *Journal of Retailing and Consumer
-Services*, 64, 102771. https://osf.io/tyue9/ (documentation: https://github.com/joolsa/FakeReviews).
-
-**Methods.**
-- TextCNN architecture follows Kim, Y. (2014). Convolutional neural networks for sentence
-  classification. EMNLP 2014. Our implementation in `src/models.py` is written from scratch in PyTorch;
-  no code was copied.
-- Model 2: DistilBERT (Sanh et al., 2019, arXiv:1910.01108). We reuse the pretrained checkpoint and
-  tokenizer `distilbert-base-uncased` from Hugging Face
-  (https://huggingface.co/distilbert/distilbert-base-uncased) via the `transformers` library; the
-  fine-tuning loop, batching, evaluation and checkpointing are our own code.
-
-**Libraries.** PyTorch, scikit-learn (`TfidfVectorizer`, metrics, `train_test_split`), pandas, NumPy,
-Matplotlib, joblib, Hugging Face Transformers. The report PDF is printed with a headless browser.
-
-**AI tool use.** Claude Code (Anthropic) was used to help write the code in this repository (data
-pipeline, models, training/evaluation scripts, report generation), this README, and to draft the group
-report. The group reviewed,
-ran and is responsible for all code and results.
-
-ChatGPT also assisted with the repository review, reflection wording, report editing and monochrome figures. The group is responsible for verifying the submitted work.
+Full paper references and the experiment limitations are included in the group report.

@@ -4,19 +4,17 @@
     python paper/build_paper.py --keys   # list every {{name}} that can be used in report.md
 
 The text lives in paper/report.md (Markdown) and the layout in paper/report_style.css. Numbers are
-written as {{name}} placeholders and filled in from results/ (summary.csv, run JSONs, predictions), so
-the report cannot drift from the code; a model that has not been run yet shows "n/a".
+written as {{name}} placeholders and filled in from results/ (summary.csv, run JSONs, predictions).
+The surrounding explanations are maintained in the Markdown source.
 """
 from __future__ import annotations
 
 import json
 import re
-from html import escape
 import subprocess
 import shutil
 import tempfile
 import sys
-import time
 from pathlib import Path
 
 import numpy as np
@@ -52,17 +50,11 @@ def oracle_heldout_f1(run_name):
 
 def collect() -> dict:
     v = {}
-    contribution_source = PAPER / "contribution_statement.md"
-    contribution_parts = []
-    for paragraph in contribution_source.read_text(encoding="utf-8").strip().split("\n\n"):
-        if paragraph.startswith("## "):
-            contribution_parts.append(f"<h2>{escape(paragraph[3:])}</h2>")
-        else:
-            paragraph = escape(paragraph)
-            paragraph = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", paragraph)
-            paragraph = re.sub(r"`([^`]+)`", r"<code>\1</code>", paragraph)
-            contribution_parts.append(f'<p class="ni">{paragraph}</p>')
-    v["contribution_statement"] = "\n".join(contribution_parts)
+    v["contribution_statement"] = md((PAPER / "contribution_statement.md").read_text(encoding="utf-8"))
+    declaration = (PAPER / "ai_declaration.md").read_text(encoding="utf-8").strip()
+    v["ai_declaration"] = md(declaration)
+    if not re.sub(r"^#+.*$", "", declaration, flags=re.M).strip():
+        v["ai_declaration"] += '<p class="ai-blank">&nbsp;</p>'
     runs = load_runs("final")
     summ = pd.read_csv(config.RESULTS_DIR / "summary.csv").set_index("model_type")
     info = json.loads((config.SPLIT_DIR / "split_info.json").read_text())
@@ -148,18 +140,14 @@ def results_rows(v) -> str:
 
 
 def results_table(v, caption_html: str) -> str:
-    return (f'<table><thead><tr><th></th><th colspan=3 class="grp">Cost ({v.get("hw_short", "")})</th>'
-            '<th colspan=4 class="grp">In-domain test (8 categories)</th>'
-            '<th colspan=4 class="grp">Held-out categories (unseen)</th></tr>'
-            '<tr><th>Model</th><th>Params</th><th>Train min</th><th>s / 1k rev.</th><th>F1</th><th>Prec.</th>'
-            '<th>Recall</th><th>False flag</th><th>F1</th><th>Prec.</th><th>Recall</th><th>False flag</th></tr>'
+    return ('<table><thead><tr><th>Model</th><th>Params</th><th>Train min</th>'
+            '<th>s / 1k reviews</th><th>Test F1</th><th>Held-out F1</th></tr>'
             f'</thead><tbody>{results_rows(v)}</tbody></table>\n<div class="tcap">{caption_html}</div>')
 
 
 # ---------------------------------------------------------------------------------------------------
 # paper/report.md -> HTML.  See the comment at the top of report.md for the syntax.
 MARKER = re.compile(r"^\[\[(\w+)(?:[ \t]+([^\s:\]]+))?(?::\s*(.*?))?\]\]\s*$", re.M | re.S)
-ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"]
 
 
 def md(text: str, inline: bool = False) -> str:
@@ -185,7 +173,7 @@ def render(src: str, v: dict, body_only: bool = False) -> str:
     abstract = ""
     am = re.search(r"^## Abstract[ \t]*\n(.*?)(?=^## |\Z)", main, re.S | re.M)
     if am:
-        abstract = f'<div class="abstract">{md("*Abstract*—" + am.group(1).strip())}</div>'
+        abstract = f'<div class="abstract"><h2>Abstract</h2>{md(am.group(1).strip())}</div>'
         main = main[:am.start()] + main[am.end():]
 
     body, cols = [], [abstract]
@@ -203,17 +191,19 @@ def render(src: str, v: dict, body_only: bool = False) -> str:
         kind, arg, cap = mm.group(1), mm.group(2), " ".join((mm.group(3) or "").split())
         flush()
         if kind == "TABLE_RESULTS":
-            body.append(results_table(v, f"<b>Table {ROMAN[tabno]}.</b> " + md(cap, inline=True)))
             tabno += 1
+            body.append(results_table(v, f"<b>Table {tabno}.</b> " + md(cap, inline=True)))
         elif kind == "FIGURE":
             figno += 1
             img = (ROOT / "results" / "figures" / arg)
             if not img.exists():
-                print(f"WARNING: figure not found: {img}")
+                raise FileNotFoundError(img)
             body.append(f'<figure class="wide"><img src="../results/figures/{arg}" alt="Figure {figno}">'
-                        f'<figcaption><b>Fig. {figno}.</b> {md(cap, inline=True)}</figcaption></figure>')
+                        f'<figcaption><b>Figure {figno}.</b> {md(cap, inline=True)}</figcaption></figure>')
+        elif kind == "PAGE_BREAK":
+            body.append('<div class="page-break"></div>')
         else:
-            sys.exit(f"report.md: unknown marker [[{kind}]] (use TABLE_RESULTS, FIGURE or BACK_MATTER)")
+            sys.exit(f"report.md: unknown marker [[{kind}]]")
     cols.append(md(main[pos:]))
     flush()
 
@@ -231,16 +221,19 @@ def render(src: str, v: dict, body_only: bool = False) -> str:
 
 def print_pdf(html_path: Path, pdf: Path) -> bool:
     exe = next((e for e in EDGE if Path(e).exists()), None)
+    exe = exe or next((p for name in ("google-chrome", "chromium", "chromium-browser")
+                       if (p := shutil.which(name))), None)
     if not exe:
         return False
-    pdf.unlink(missing_ok=True)
-    subprocess.run([exe, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
-                    f"--print-to-pdf={pdf}", html_path.resolve().as_uri()], check=True, capture_output=True)
-    for _ in range(60):  # the browser can return before the file is written
-        if pdf.exists() and pdf.stat().st_size > 0:
-            return True
-        time.sleep(1)
-    return pdf.exists()
+    with tempfile.TemporaryDirectory(prefix="ensf519_report_") as temp:
+        rendered = Path(temp) / "report.pdf"
+        subprocess.run([exe, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
+                        f"--user-data-dir={Path(temp) / 'profile'}", f"--print-to-pdf={rendered}",
+                        html_path.resolve().as_uri()], check=True, capture_output=True, timeout=60)
+        if not rendered.exists() or not rendered.stat().st_size:
+            raise RuntimeError("Browser did not produce a PDF")
+        shutil.copyfile(rendered, pdf)
+    return True
 
 
 def count_pages(pdf: Path) -> int:
@@ -255,22 +248,29 @@ def build():
         return
     src = (PAPER / "report.md").read_text(encoding="utf-8")
     missing = sorted(set(re.findall(r"{{(\w+)}}", re.sub(r"<!--.*?-->", "", src, flags=re.S))) - set(v))
+    if missing:
+        sys.exit("Unknown report placeholders: " + ", ".join(missing))
     out = PAPER / "report.html"
     out.write_text(render(src, v), encoding="utf-8")
     pdf = PAPER / "ENSF519_Group9_Report.pdf"
     if print_pdf(out, pdf):
         # print the main body alone to count its pages (the back matter is not counted)
         tmp_html, tmp_pdf = PAPER / "_body_only.html", PAPER / "_body_only.pdf"
-        tmp_html.write_text(render(src, v, body_only=True), encoding="utf-8")
-        body_pages = count_pages(tmp_pdf) if print_pdf(tmp_html, tmp_pdf) else None
-        tmp_html.unlink(missing_ok=True)
-        tmp_pdf.unlink(missing_ok=True)
+        try:
+            tmp_html.write_text(render(src, v, body_only=True), encoding="utf-8")
+            body_pages = count_pages(tmp_pdf) if print_pdf(tmp_html, tmp_pdf) else None
+        finally:
+            tmp_html.unlink(missing_ok=True)
+            tmp_pdf.unlink(missing_ok=True)
         print(f"Wrote {pdf}: {count_pages(pdf)} pages, main body {body_pages} "
               f"{'(OK, limit 4)' if body_pages and body_pages <= 4 else '(OVER the 4-page limit!)'}")
+        if not body_pages or body_pages > 4:
+            sys.exit("The main report must fit within four pages.")
     else:
         print(f"Wrote {out} (open it in a browser and print to PDF)")
-    if missing:
-        print("unknown or not-yet-available {{names}} (shown as n/a):", ", ".join(missing))
+    declaration = (PAPER / "ai_declaration.md").read_text(encoding="utf-8")
+    if not re.sub(r"^#+.*$", "", declaration, flags=re.M).strip():
+        print("AI declaration is blank: complete paper/ai_declaration.md before submission.")
 
 
 if __name__ == "__main__":
