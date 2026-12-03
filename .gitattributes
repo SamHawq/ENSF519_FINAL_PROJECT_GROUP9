@@ -1,0 +1,6 @@
+# Never convert line endings in these files
+*.pdf binary
+*.png binary
+*.gz binary
+*.pt binary
+*.joblib binary
