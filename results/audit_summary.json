@@ -1,0 +1,18 @@
+{
+  "neardup": {
+    "cross_split_groups": [
+      [
+        "train",
+        "val"
+      ],
+      [
+        "test",
+        "val"
+      ]
+    ],
+    "flagged": {
+      "test": 46,
+      "heldout": 0
+    }
+  }
+}

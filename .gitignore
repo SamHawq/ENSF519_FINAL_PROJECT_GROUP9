@@ -1,6 +1,10 @@
 __pycache__/
 *.pyc
-data/
 results_quick/
-results/predictions/
-results_full_log.txt
+results_*log.txt
+
+# too large for GitHub (>100 MB per DistilBERT file) - share checkpoints via the submission ZIP / a download link
+checkpoints/
+# course handouts (not part of the submission)
+final_project_report.pdf
+project_proposal.pdf

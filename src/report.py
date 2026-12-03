@@ -13,8 +13,9 @@ from sklearn.metrics import f1_score  # noqa: E402
 
 from . import config  # noqa: E402
 
-MODEL_NAMES = {"mlp": "MLP (TF-IDF)", "cnn_adamw": "TextCNN + AdamW", "cnn_sgd": "TextCNN + SGD-momentum",
-               "distilbert": "DistilBERT (pretrained)"}
+MODEL_NAMES = {"mlp": "Baseline: TF-IDF MLP", "cnn_adamw": "Model 1: TextCNN + AdamW",
+               "cnn_sgd": "TextCNN + SGD-momentum (ablation)", "distilbert": "Model 2: DistilBERT (fine-tuned)"}
+SHORT = {"mlp": "TF-IDF MLP", "cnn_adamw": "TextCNN-AdamW", "cnn_sgd": "TextCNN-SGD", "distilbert": "DistilBERT"}
 ORDER = ["mlp", "cnn_adamw", "cnn_sgd", "distilbert"]
 METRICS = ["accuracy", "precision", "recall", "f1", "roc_auc", "false_flag_rate"]
 METRIC_LABELS = {"accuracy": "Accuracy", "precision": "Precision", "recall": "Recall", "f1": "F1",
@@ -144,6 +145,102 @@ def plot_confusions(runs):
     return _savefig(fig, "confusion_matrices.png")
 
 
+def plot_paper_figures(runs, ea):
+    """Monochrome figures with readable labels for the full-width group report."""
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+    from matplotlib.legend_handler import HandlerTuple
+
+    types = [m for m in ORDER if any(r["model_type"] == m for r in runs)]
+    names = {"mlp": "MLP", "cnn_adamw": "CNN AdamW", "cnn_sgd": "CNN SGD", "distilbert": "DistilBERT"}
+    with plt.rc_context({"font.size": 10.5, "axes.titlesize": 10.5,
+                         "axes.labelsize": 10.5, "xtick.labelsize": 10.5,
+                         "ytick.labelsize": 10.5, "legend.fontsize": 10.5}):
+        fig, axes = plt.subplots(1, len(types) + 1, figsize=(7.2, 2.35), squeeze=False)
+        for ax, mt in zip(axes[0], types):
+            for r in sorted((r for r in runs if r["model_type"] == mt), key=lambda r: r["seed"]):
+                h = r["history"]
+                ep = np.arange(1, len(h["train_loss"]) + 1)
+                if h.get("step_loss"):
+                    ax.plot(h["step_epoch"], h["step_loss"], color="black", lw=0.9)
+                else:
+                    ax.plot(ep, h["train_loss"], color="black", lw=0.9)
+                ax.plot(ep, h["val_loss"], "--", color="0.45", lw=1.2,
+                        marker="o" if mt == "distilbert" else None, ms=3)
+            ax.set_title(names[mt])
+            ax.set_xlabel("Epoch")
+            ax.set_ylim(bottom=0)
+            ax.locator_params(axis="y", nbins=3)
+            ax.locator_params(axis="x", nbins=3, integer=True)
+            ax.spines[["top", "right"]].set_visible(False)
+        axes[0, 0].set_ylabel("Loss")
+        # last panel: validation F1 per epoch (threshold 0.5), one line style per model
+        ax = axes[0, -1]
+        f1_styles = {"mlp": ("-", "o"), "cnn_adamw": ("--", "s"), "cnn_sgd": ("-.", "^"), "distilbert": (":", "D")}
+        for mt in types:
+            for i, r in enumerate(r for r in runs if r["model_type"] == mt):
+                vf = r["history"]["val_f1"]
+                ls, mk = f1_styles[mt]
+                ax.plot(np.arange(1, len(vf) + 1), vf, color="black", ls=ls, lw=0.9,
+                        marker=mk if mt == "distilbert" else None, ms=3, markerfacecolor="white",
+                        label=names[mt] if i == 0 else None)
+        ax.set_title("Val. F1")
+        ax.set_xlabel("Epoch")
+        ax.locator_params(axis="y", nbins=3)
+        ax.locator_params(axis="x", nbins=3, integer=True)
+        ax.spines[["top", "right"]].set_visible(False)
+        handles, labels = ax.get_legend_handles_labels()
+        fig.legend([Line2D([], [], color="black"), Line2D([], [], color="0.45", ls="--")] + handles,
+                   ["Training loss", "Validation loss"] + [f"{l} (F1)" for l in labels],
+                   loc="upper center", ncol=6, frameon=False, bbox_to_anchor=(0.5, 1.03),
+                   fontsize=8, handlelength=2.2, columnspacing=0.9)
+        fig.tight_layout(rect=(0, 0, 1, 0.88), pad=0.4, w_pad=0.7)
+        config.FIG_DIR.mkdir(parents=True, exist_ok=True)
+        fig.savefig(config.FIG_DIR / "paper_curves.png", dpi=200)
+        plt.close(fig)
+
+        fig, axes = plt.subplots(1, 2, figsize=(7.2, 2.65), gridspec_kw={"width_ratios": [2.1, 1]})
+        cats = ea[types[0]]["category"].sort_values("category")["category"].tolist()
+        x = np.arange(len(cats))
+        width = 0.8 / len(types)
+        hatches = ["", "///", "xx", "..."]
+        styles = ["-", "--", "-.", ":"]
+        markers = ["o", "s", "^", "D"]
+        fills = ["white", "0.85", "white", "0.65"]
+        handles = []
+        for j, mt in enumerate(types):
+            c = ea[mt]["category"].set_index("category").loc[cats]
+            axes[0].bar(x + (j - (len(types) - 1) / 2) * width, c["f1"], width,
+                        facecolor=fills[j], edgecolor="black", linewidth=0.45, hatch=hatches[j])
+            lf = ea[mt]["length"].set_index("length_bucket").reindex(LENGTH_ORDER)
+            axes[1].plot(np.arange(len(LENGTH_ORDER)), lf["f1"], color="black", ls=styles[j],
+                         marker=markers[j], ms=4, lw=1, markerfacecolor="white")
+            handles.append((Patch(facecolor=fills[j], edgecolor="black", hatch=hatches[j]),
+                            Line2D([], [], color="black", ls=styles[j], marker=markers[j],
+                                   markerfacecolor="white", ms=4)))
+        short = {"Books_5": "Books", "Clothing_Shoes_and_Jewelry_5": "Clothes",
+                 "Electronics_5": "Electr.", "Home_and_Kitchen_5": "Home",
+                 "Kindle_Store_5": "Kindle", "Movies_and_TV_5": "Movies*",
+                 "Pet_Supplies_5": "Pets", "Sports_and_Outdoors_5": "Sports",
+                 "Tools_and_Home_Improvement_5": "Tools*", "Toys_and_Games_5": "Toys"}
+        axes[0].set_xticks(x, [short.get(c, c) for c in cats], rotation=45, ha="right")
+        axes[0].set_title("By category (* held out)")
+        axes[0].set_ylabel("F1 (CG)")
+        axes[1].set_xticks(np.arange(4), ["<20", "20–49", "50–99", "100+"], rotation=30, ha="right")
+        axes[1].set_title("By review length")
+        axes[1].set_xlabel("Words")
+        for ax in axes:
+            ax.set_ylim(0.7, 1.01)
+            ax.set_yticks([0.7, 0.8, 0.9, 1.0])
+            ax.spines[["top", "right"]].set_visible(False)
+        fig.legend(handles, [names[m] for m in types], handler_map={tuple: HandlerTuple(ndivide=None)},
+                   loc="upper center", bbox_to_anchor=(0.5, 1.01), ncol=4, frameon=False,
+                   handlelength=2.3, columnspacing=0.8)
+        fig.tight_layout(rect=(0, 0, 1, 0.88), pad=0.4, w_pad=1)
+        fig.savefig(config.FIG_DIR / "paper_errors.png", dpi=200)
+        plt.close(fig)
+
+
 # ---- error analysis -----------------------------------------------------------------------------
 def _pred_frame(mt, runs):
     frames = []
@@ -248,6 +345,7 @@ def build_report() -> str:
         "cm": plot_confusions(runs),
     }
     ea = error_analysis(runs)
+    plot_paper_figures(runs, ea)
     quick = any(r.get("quick") for r in runs)
 
     L = ["# Detecting Computer-Generated Product Reviews: Results", ""]
@@ -363,6 +461,10 @@ def build_report() -> str:
           "do not establish reliability on newer generators or on human-written fraud.",
           "- The MLP sees TF-IDF features only, so word order beyond bigrams is discarded.",
           "- Labels describe review origin, not honesty; flagged reviews should go to human moderators.", ""]
+
+    contributions = config.ROOT / "paper" / "contribution_statement.md"
+    if contributions.exists():
+        L += [contributions.read_text(encoding="utf-8").strip(), ""]
 
     md = "\n".join(L)
     (config.RESULTS_DIR / "REPORT.md").write_text(md, encoding="utf-8")

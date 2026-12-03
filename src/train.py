@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import copy
+import os
 import random
 import time
 from dataclasses import asdict, dataclass
@@ -30,6 +31,7 @@ class TrainConfig:
     patience: int = 4             # early-stopping patience on val F1 (0 = disabled)
     grad_clip: float = 5.0
     warmup_frac: float = 0.0      # >0 -> linear warm-up then linear decay (used for DistilBERT)
+    log_every: int = 0            # >0 -> record/print the running train loss every this many steps
     seed: int = 0
 
     def to_dict(self):
@@ -45,6 +47,14 @@ def set_seed(seed: int) -> None:
 
 def get_device() -> torch.device:
     return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+
+def amp_enabled(device: torch.device) -> bool:
+    """fp16 mixed precision on CUDA, except when NO_AMP=1 or on GTX 16-series (Turing without tensor
+    cores), whose fp16 kernels produce NaN losses for TextCNN within a few batches."""
+    if device.type != "cuda" or os.environ.get("NO_AMP") == "1":
+        return False
+    return "GTX 16" not in torch.cuda.get_device_name(device)
 
 
 def make_optimizer(model: nn.Module, cfg: TrainConfig) -> torch.optim.Optimizer:
@@ -76,7 +86,7 @@ def predict(model: nn.Module, batches, device) -> tuple[np.ndarray, np.ndarray, 
     ys, ps, total, n = [], [], 0.0, 0
     for x, y in batches:
         x, y = x.to(device), y.to(device)
-        with torch.autocast(device_type=device.type, dtype=torch.float16, enabled=device.type == "cuda"):
+        with torch.autocast(device_type=device.type, dtype=torch.float16, enabled=amp_enabled(device)):
             logits = model(x)
         total += loss_fn(logits.float(), y).item() * len(y)
         n += len(y)
@@ -89,7 +99,7 @@ def fit(model: nn.Module, train_batches, val_batches, cfg: TrainConfig, verbose:
     device = get_device()
     model.to(device)
     opt = make_optimizer(model, cfg)
-    use_amp = device.type == "cuda"
+    use_amp = amp_enabled(device)  # main.py --no-amp forces fp32
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
     sched = None
     if cfg.warmup_frac > 0:
@@ -98,13 +108,16 @@ def fit(model: nn.Module, train_batches, val_batches, cfg: TrainConfig, verbose:
         sched = torch.optim.lr_scheduler.LambdaLR(
             opt, lambda s: min((s + 1) / warm, max(0.0, (total_steps - s) / max(1, total_steps - warm))))
 
-    history = {"train_loss": [], "val_loss": [], "val_f1": [], "val_acc": [], "epoch_time": []}
+    history = {"train_loss": [], "val_loss": [], "val_f1": [], "val_acc": [], "epoch_time": [],
+               "step_loss": [], "step_epoch": []}
     best_f1, best_state, best_epoch, bad = -1.0, None, 0, 0
     t_start = time.time()
+    steps_per_epoch = len(train_batches)
     for epoch in range(1, cfg.epochs + 1):
         model.train()
         t0, total, n = time.time(), 0.0, 0
-        for x, y in train_batches:
+        win, win_n = 0.0, 0
+        for step, (x, y) in enumerate(train_batches, 1):
             x, y = x.to(device), y.to(device)
             opt.zero_grad(set_to_none=True)
             with torch.autocast(device_type=device.type, dtype=torch.float16, enabled=use_amp):
@@ -122,6 +135,15 @@ def fit(model: nn.Module, train_batches, val_batches, cfg: TrainConfig, verbose:
                 sched.step()
             total += loss.item() * len(y)
             n += len(y)
+            win += loss.item() * len(y)
+            win_n += len(y)
+            if cfg.log_every and step % cfg.log_every == 0:
+                history["step_loss"].append(win / win_n)
+                history["step_epoch"].append(epoch - 1 + step / steps_per_epoch)
+                if verbose:
+                    print(f"    step {step}/{steps_per_epoch}  train_loss {win / win_n:.4f}  "
+                          f"({time.time() - t0:.0f}s)", flush=True)
+                win, win_n = 0.0, 0
 
         y_val, p_val, val_loss = predict(model, val_batches, device)
         m = compute_metrics(y_val, p_val, 0.5)

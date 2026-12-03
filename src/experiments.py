@@ -9,6 +9,7 @@ import json
 import time
 from functools import cached_property
 
+import joblib
 import numpy as np
 import pandas as pd
 import torch
@@ -80,6 +81,15 @@ class Data:
             X[k] = vec.transform(self.splits[k]["text"])
         return vec, X
 
+    def save_preprocessing(self):
+        """Save the fitted vocabulary (TextCNN) and TF-IDF vectoriser (MLP) next to the checkpoints."""
+        config.CKPT_DIR.mkdir(parents=True, exist_ok=True)
+        if "vocab" in self.__dict__:
+            (config.CKPT_DIR / "vocab.json").write_text(json.dumps(
+                {"itos": self.vocab.itos, "max_len": CNN_MAX_LEN}))
+        if "tfidf" in self.__dict__:
+            joblib.dump(self.tfidf[0], config.CKPT_DIR / "tfidf_vectorizer.joblib")
+
     # batch iterables ---------------------------------------------------------------------------
     def cnn_batches(self, split, shuffle=False, seed=0):
         return SequenceBatches(self.sequences[split], self.labels(split), CNN_BATCH, shuffle, seed=seed)
@@ -98,14 +108,46 @@ def load_run(name):
     return json.loads(p.read_text()) if p.exists() else None
 
 
+def _done(name, needs_checkpoint: bool) -> bool:
+    """A run is complete when its results exist (and, for final runs, its checkpoint too)."""
+    r = load_run(name)
+    if r is None:
+        return False
+    return r.get("diverged") or not needs_checkpoint or (config.CKPT_DIR / f"{name}.pt").exists()
+
+
+def save_checkpoint(name: str, model_type: str, model, model_kwargs: dict, cfg: TrainConfig, thr: float):
+    """Save trained weights plus everything needed to rebuild the model (see src/evaluate.py)."""
+    config.CKPT_DIR.mkdir(parents=True, exist_ok=True)
+    torch.save({"name": name, "model_type": model_type, "model_kwargs": model_kwargs,
+                "train_config": cfg.to_dict(), "threshold": thr,
+                "state_dict": {k: v.detach().cpu() for k, v in model.state_dict().items()}},
+               config.CKPT_DIR / f"{name}.pt")
+
+
+def hardware_name(device) -> str:
+    """Human-readable name of the device a run trained on (recorded in every run JSON)."""
+    if device.type == "cuda":
+        return torch.cuda.get_device_name(device)
+    import platform
+    return platform.processor() or "CPU"
+
+
 def _finish_run(name, model_type, model, data: Data, batch_fn, history, cfg: TrainConfig,
-                extra: dict, save_preds: bool) -> dict:
+                extra: dict, save_preds: bool, model_kwargs: dict | None = None) -> dict:
+    """Evaluate a trained model on val/test/held-out, tune the threshold on val, and save results."""
     device = get_device()
     preds, results = {}, {}
     infer_time = None
     for split in EVAL_SPLITS:
         t0 = time.time()
-        y, p, loss = predict(model, batch_fn(split), device)
+        batches = batch_fn(split)
+        y, p, loss = predict(model, batches, device)
+        order = getattr(batches, "order", None)
+        if order is not None:  # batches were visited shortest-first; restore the original row order
+            inv = np.empty_like(order)
+            inv[order] = np.arange(len(order))
+            y, p = y[inv], p[inv]
         if split == "test":
             infer_time = (time.time() - t0) / len(y) * 1000
         preds[split] = (y, p)
@@ -117,7 +159,7 @@ def _finish_run(name, model_type, model, data: Data, batch_fn, history, cfg: Tra
         "name": name, "model_type": model_type, "seed": cfg.seed, "train_config": cfg.to_dict(),
         "params": count_params(model), "threshold": thr, "history": history, "metrics": results,
         "train_time_sec": history["train_time_sec"], "infer_ms_per_1000": infer_time * 1000,
-        "device": str(device), "quick": data.quick, **extra,
+        "device": str(device), "hardware": hardware_name(device), "quick": data.quick, **extra,
     }
     config.RUNS_DIR.mkdir(parents=True, exist_ok=True)
     _run_path(name).write_text(json.dumps(record, indent=2))
@@ -131,6 +173,9 @@ def _finish_run(name, model_type, model, data: Data, batch_fn, history, cfg: Tra
             df["pred"] = (p >= thr).astype(int)
             frames.append(df)
         pd.concat(frames).to_csv(config.PRED_DIR / f"{name}.csv.gz", index=False)
+        if model_kwargs is not None:
+            save_checkpoint(name, model_type, model, model_kwargs, cfg, thr)
+            data.save_preprocessing()
 
     t = results["test"]["tuned"]
     h = results["heldout"]["tuned"]
@@ -146,12 +191,15 @@ def _epochs(data):
 # ---- individual runs -----------------------------------------------------------------------------
 def run_cnn(data: Data, optimizer: str, lr: float, seed: int, stage: str,
             save_preds=False, force=False) -> dict:
+    """Train one TextCNN (Model 1). Final runs (save_preds=True) also save predictions + checkpoint."""
     name = f"{stage}_cnn_{optimizer}_lr{lr:g}_s{seed}"
-    if not force and (r := load_run(name)):
-        return r
+    if not force and _done(name, save_preds):
+        return load_run(name)
     print(f"\n=== {name} ===")
     set_seed(seed)
-    model = TextCNN(len(data.vocab), embed_dim=128, num_filters=100, kernel_sizes=(3, 4, 5), dropout=0.5)
+    model_kwargs = {"vocab_size": len(data.vocab), "embed_dim": 128, "num_filters": 100,
+                    "kernel_sizes": [3, 4, 5], "dropout": 0.5}
+    model = TextCNN(**model_kwargs)
     cfg = TrainConfig(optimizer=optimizer, lr=lr, weight_decay=WEIGHT_DECAY[optimizer],
                       epochs=_epochs(data), seed=seed)
     try:
@@ -164,77 +212,93 @@ def run_cnn(data: Data, optimizer: str, lr: float, seed: int, stage: str,
         _run_path(name).write_text(json.dumps(rec, indent=2))
         return rec
     extra = {"vocab_size": len(data.vocab), "max_len": CNN_MAX_LEN, "truncation_rate": data.truncation_rate}
-    return _finish_run(name, f"cnn_{optimizer}", model, data, data.cnn_batches, history, cfg, extra, save_preds)
+    return _finish_run(name, f"cnn_{optimizer}", model, data, data.cnn_batches, history, cfg, extra, save_preds,
+                       model_kwargs)
 
 
 def run_mlp(data: Data, hidden_dims, dropout: float, seed: int, stage: str,
             save_preds=False, force=False) -> dict:
+    """Train one TF-IDF MLP (Model 2). Final runs (save_preds=True) also save predictions + checkpoint."""
     tag = "-".join(map(str, hidden_dims))
     name = f"{stage}_mlp_h{tag}_d{dropout:g}_s{seed}"
-    if not force and (r := load_run(name)):
-        return r
+    if not force and _done(name, save_preds):
+        return load_run(name)
     print(f"\n=== {name} ===")
     set_seed(seed)
     vec, X = data.tfidf
-    model = TfidfMLP(X["train"].shape[1], hidden_dims=hidden_dims, dropout=dropout)
+    model_kwargs = {"input_dim": X["train"].shape[1], "hidden_dims": list(hidden_dims), "dropout": dropout}
+    model = TfidfMLP(**model_kwargs)
     cfg = TrainConfig(optimizer="adamw", lr=MLP_LR, weight_decay=1e-2, epochs=_epochs(data), seed=seed)
     history = fit(model, data.mlp_batches("train", True, seed), data.mlp_batches("val"), cfg)
     extra = {"hidden_dims": list(hidden_dims), "dropout": dropout, "tfidf_features": X["train"].shape[1]}
-    return _finish_run(name, "mlp", model, data, data.mlp_batches, history, cfg, extra, save_preds)
+    return _finish_run(name, "mlp", model, data, data.mlp_batches, history, cfg, extra, save_preds,
+                       model_kwargs)
 
 
-def run_distilbert(data: Data, seed: int, lr: float = 2e-5, epochs: int = 3, max_len: int = 256,
+DISTILBERT_CKPT = "distilbert-base-uncased"
+
+
+class DistilBertClassifier(torch.nn.Module):
+    """Pretrained DistilBERT (Sanh et al., 2019) with a 2-way classification head on the [CLS] output.
+    Input: padded WordPiece ids (pad id 0); the attention mask is derived from the padding."""
+
+    def __init__(self, checkpoint: str = DISTILBERT_CKPT, pretrained: bool = True):
+        super().__init__()
+        from transformers import AutoConfig, AutoModelForSequenceClassification
+        if pretrained:
+            self.m = AutoModelForSequenceClassification.from_pretrained(checkpoint, num_labels=2)
+        else:  # architecture only; weights come from our saved checkpoint
+            self.m = AutoModelForSequenceClassification.from_config(
+                AutoConfig.from_pretrained(checkpoint, num_labels=2))
+
+    def forward(self, x):
+        return self.m(input_ids=x, attention_mask=(x != 0).long()).logits
+
+
+def distilbert_tokenize(texts, max_len: int, tokenizer=None):
+    from transformers import AutoTokenizer
+    tok = tokenizer or AutoTokenizer.from_pretrained(DISTILBERT_CKPT)
+    return tok(list(texts), truncation=True, max_length=max_len)["input_ids"], tok
+
+
+def run_distilbert(data: Data, seed: int, lr: float = 2e-5, epochs: int = 2, max_len: int = 256,
                    batch_size: int = 16, force=False) -> dict:
-    """Optional pretrained-transformer baseline (Sanh et al., 2019). Needs `pip install transformers`
-    and realistically a GPU: fine-tuning on CPU takes many hours."""
-    from transformers import AutoModelForSequenceClassification, AutoTokenizer
-
+    """Model 2: fine-tune pretrained DistilBERT end to end (Week 10 recipe: small head on [CLS],
+    AdamW, linear warm-up then linear decay). Uses a GPU automatically if one is available."""
     name = f"final_distilbert_lr{lr:g}_s{seed}"
-    if not force and (r := load_run(name)):
-        return r
-    print(f"\n=== {name} ===")
+    if not force and _done(name, True):
+        return load_run(name)
+    print(f"\n=== {name} ===", flush=True)
     set_seed(seed)
-    ckpt = "distilbert-base-uncased"
-    tok = AutoTokenizer.from_pretrained(ckpt)
+    splits = data.splits
+    if data.quick:  # smoke test: a few hundred reviews only
+        splits = {k: v.head(160 if k != "train" else 320) for k, v in splits.items()}
+    enc, tok = {}, None
+    for k, df in splits.items():
+        enc[k], tok = distilbert_tokenize(df["text"], max_len, tok)
+    trunc = {k: float(np.mean([len(e) >= max_len for e in v])) for k, v in enc.items()}
 
-    class Wrapper(torch.nn.Module):
-        def __init__(self):
-            super().__init__()
-            self.m = AutoModelForSequenceClassification.from_pretrained(ckpt, num_labels=2)
+    def batches(split, shuffle=False):
+        return SequenceBatches(enc[split], splits[split]["y"].to_numpy(), batch_size if shuffle else 64,
+                               shuffle, seed=seed, sort_by_length=not shuffle)
 
-        def forward(self, x):  # x: (B, 2, L) = stacked input_ids / attention_mask
-            return self.m(input_ids=x[:, 0], attention_mask=x[:, 1]).logits
-
-    enc = {k: tok(list(df["text"]), truncation=True, max_length=max_len)["input_ids"]
-           for k, df in data.splits.items()}
-
-    class Batches:
-        def __init__(self, split, shuffle):
-            self.split, self.shuffle = split, shuffle
-            self.rng = np.random.default_rng(seed)
-
-        def __len__(self):
-            return (len(enc[self.split]) + batch_size - 1) // batch_size
-
-        def __iter__(self):
-            ids, y = enc[self.split], data.labels(self.split)
-            order = self.rng.permutation(len(ids)) if self.shuffle else np.arange(len(ids))
-            for s in range(0, len(order), batch_size):
-                b = order[s:s + batch_size]
-                L = max(len(ids[i]) for i in b)
-                x = torch.zeros((len(b), 2, L), dtype=torch.long)
-                for r, i in enumerate(b):
-                    x[r, 0, :len(ids[i])] = torch.tensor(ids[i])
-                    x[r, 1, :len(ids[i])] = 1
-                yield x, torch.as_tensor(y[b], dtype=torch.long)
-
-    model = Wrapper()
+    model = DistilBertClassifier()
     cfg = TrainConfig(optimizer="adamw", lr=lr, weight_decay=1e-2, epochs=1 if data.quick else epochs,
-                      patience=0, grad_clip=1.0, warmup_frac=0.1, seed=seed)
-    history = fit(model, Batches("train", True), Batches("val", False), cfg)
-    extra = {"checkpoint": ckpt, "max_len": max_len}
-    return _finish_run(name, "distilbert", model, data, lambda s: Batches(s, False), history, cfg,
-                       extra, save_preds=True)
+                      patience=0, grad_clip=1.0, warmup_frac=0.1, seed=seed, log_every=10 if data.quick else 100)
+    history = fit(model, batches("train", True), batches("val"), cfg)
+    extra = {"checkpoint": DISTILBERT_CKPT, "max_len": max_len, "truncation_rate": trunc}
+    view = Data(data.quick)
+    view.__dict__["splits"] = splits  # predictions are saved against the (possibly subsampled) splits
+    rec = _finish_run(name, "distilbert", model, view, batches, history, cfg, extra, save_preds=True)
+
+    # checkpoint: fp16 weights (~130 MB, under the 200 MB limit) + the tokenizer files
+    config.CKPT_DIR.mkdir(parents=True, exist_ok=True)
+    torch.save({"name": name, "model_type": "distilbert", "model_kwargs": {"checkpoint": DISTILBERT_CKPT},
+                "max_len": max_len, "train_config": cfg.to_dict(), "threshold": rec["threshold"],
+                "state_dict": {k: v.detach().cpu().half() for k, v in model.state_dict().items()}},
+               config.CKPT_DIR / f"{name}.pt")
+    tok.save_pretrained(config.CKPT_DIR / "distilbert_tokenizer")
+    return rec
 
 
 # ---- experiment stages ---------------------------------------------------------------------------
