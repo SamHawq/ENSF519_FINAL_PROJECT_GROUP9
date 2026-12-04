@@ -4,11 +4,12 @@ Erioluwa Olubadejo | Group 9
 
 ## Why I chose this problem
 
-I was interested in this project because a review detector could help moderators handle large amounts of text, but its mistakes could also affect real customers. I wanted to understand how we could judge whether a model was useful beyond its overall accuracy. Including a TF-IDF baseline gave us a clear starting point for deciding what the more complex models added.
+I was interested in this project because it connects to my research on AI-agent security, where I work with automated detections and manually investigate possible false positives. That experience has made me question how much we can trust a tool’s output, even when it looks convincing. With review detection, a wrong prediction could affect a real customer’s review. I wanted to understand where the models worked well, where they struggled, and whether the more complex models offered a meaningful improvement over the TF-IDF baseline.
 
 ## My contribution
 
-I worked on the TF-IDF MLP baseline and the error analysis in src/report.py, and contributed to and reviewed the Results, Discussion and Conclusion sections of the report. I compared performance across product categories, review lengths and ratings, and helped explain the differences between the models. I also worked with the group on the recommendation to MapleMarket, using the results and limitations to describe a realistic role for the detector.
+I worked on the TF-IDF MLP baseline and the error analysis in src/report.py. I compared performance across product categories, review lengths and ratings to get a clearer picture of the mistakes each model was making. I also contributed to and reviewed the Results, Discussion and Conclusion sections of the report.
+Part of my work was explaining what the results meant beyond the scores themselves. I helped the group develop our recommendation to MapleMarket, particularly around how the detector could support moderators and where its limitations would require someone to check the prediction.
 
 ## Challenges and what I learned
 
