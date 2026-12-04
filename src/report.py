@@ -25,6 +25,7 @@ COLORS = {"mlp": "#4C72B0", "cnn_adamw": "#DD8452", "cnn_sgd": "#55A868", "disti
 
 
 def load_runs(stage="final") -> list[dict]:
+    """Load the saved run records for one stage (e.g. final), skipping runs that diverged."""
     runs = []
     for p in sorted(config.RUNS_DIR.glob(f"{stage}_*.json")):
         r = json.loads(p.read_text())
@@ -39,6 +40,7 @@ def _ms(vals):
 
 
 def summary_table(runs) -> pd.DataFrame:
+    """Build the per-model table of mean and std of every metric over seeds (results/summary.csv)."""
     rows = []
     for mt in [m for m in ORDER if any(r["model_type"] == m for r in runs)]:
         rs = [r for r in runs if r["model_type"] == mt]
@@ -70,6 +72,7 @@ def _savefig(fig, name):
 
 
 def plot_loss_curves(runs, model_types, fname, title):
+    """Plot training and validation loss curves for the given model types and save the figure."""
     present = [m for m in model_types if any(r["model_type"] == m for r in runs)]
     if not present:
         return None
@@ -97,6 +100,7 @@ def plot_loss_curves(runs, model_types, fname, title):
 
 
 def plot_lr_search(selection):
+    """Plot validation F1 against learning rate for the TextCNN optimiser searches."""
     opts = [o for o in ("cnn_adamw", "cnn_sgd") if o in selection]
     if not opts:
         return None
@@ -111,6 +115,7 @@ def plot_lr_search(selection):
 
 
 def plot_f1_bars(df):
+    """Plot mean in-domain and held-out F1 per model with std error bars."""
     fig, ax = plt.subplots(figsize=(7, 4))
     x = np.arange(len(df))
     for i, (split, lab) in enumerate([("test", "In-domain test (8 categories)"),
@@ -125,6 +130,7 @@ def plot_f1_bars(df):
 
 
 def plot_confusions(runs):
+    """Plot test and held-out confusion matrices for the first seed of each model."""
     seed0 = [r for mt in ORDER for r in runs if r["model_type"] == mt and r["seed"] == min(
         x["seed"] for x in runs if x["model_type"] == mt)]
     if not seed0:
@@ -265,6 +271,9 @@ def _group_scores(d: pd.DataFrame, key: str) -> pd.DataFrame:
 
 
 def error_analysis(runs):
+    """Break down each model's errors by category, rating and review length.
+
+    Saves the tables and example mistakes to results/ and returns them per model."""
     out = {}
     for mt in [m for m in ORDER if any(r["model_type"] == m for r in runs)]:
         d = _pred_frame(mt, runs)
@@ -300,6 +309,7 @@ def error_analysis(runs):
 
 
 def convergence_stats(runs, mt):
+    """Summarise convergence for one model type: epochs to reach 99% of best F1, loss oscillation, best epoch."""
     rs = [r for r in runs if r["model_type"] == mt]
     if not rs:
         return None
@@ -326,6 +336,7 @@ def _md_table(df: pd.DataFrame) -> str:
 
 
 def build_report() -> str:
+    """Collect the results, tables and figures into results/REPORT.md and return its text."""
     runs = load_runs("final")
     if not runs:
         raise SystemExit("No final runs found. Run `python main.py final` first.")

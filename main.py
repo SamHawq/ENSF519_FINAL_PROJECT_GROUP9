@@ -33,6 +33,7 @@ from src import config  # noqa: E402
 
 
 def main():
+    """Parse the command-line arguments and run the requested pipeline stage."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("command", nargs="?", default="all",
                     choices=["prepare", "search-mlp", "search-cnn", "final", "distilbert", "report",

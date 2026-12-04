@@ -25,6 +25,7 @@ SPLITS = ("test", "heldout")
 
 
 def load_vocab() -> tuple[Vocab, int]:
+    """Load the saved TextCNN vocabulary and its maximum sequence length from checkpoints/vocab.json."""
     saved = json.loads((config.CKPT_DIR / "vocab.json").read_text())
     vocab = Vocab()
     vocab.itos = saved["itos"]
@@ -33,6 +34,7 @@ def load_vocab() -> tuple[Vocab, int]:
 
 
 def load_model(path) -> tuple[torch.nn.Module, dict]:
+    """Rebuild a model from a saved checkpoint file; returns (model, checkpoint dict)."""
     ckpt = torch.load(path, map_location="cpu", weights_only=False)
     if ckpt["model_type"] == "distilbert":
         from .experiments import DistilBertClassifier
@@ -47,6 +49,9 @@ def load_model(path) -> tuple[torch.nn.Module, dict]:
 
 
 def evaluate_checkpoints() -> pd.DataFrame:
+    """Re-score every final checkpoint on the test and held-out sets without training.
+
+    Uses each checkpoint's validation-chosen threshold, prints mean +/- std per model and saves results/checkpoint_eval.csv."""
     paths = sorted(config.CKPT_DIR.glob("final_*.pt"))
     if not paths:
         raise SystemExit(f"No checkpoints in {config.CKPT_DIR}. Run `python main.py final` first.")

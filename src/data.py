@@ -21,6 +21,7 @@ SPLITS = ("train", "val", "test", "heldout")
 
 
 def download_dataset(force: bool = False) -> None:
+    """Download the Fake Reviews Dataset CSV from OSF unless it already exists (or force is set)."""
     config.DATA_DIR.mkdir(parents=True, exist_ok=True)
     if config.RAW_CSV.exists() and not force:
         return
@@ -33,6 +34,7 @@ def _normalise(text: str) -> str:
 
 
 def load_raw() -> pd.DataFrame:
+    """Load the raw dataset with normalised text and a 0/1 label column y (1 = computer-generated)."""
     download_dataset()
     df = pd.read_csv(config.RAW_CSV)
     df = df.rename(columns={"text_": "text"})
@@ -61,6 +63,9 @@ def deduplicate(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
 
 
 def make_splits(seed: int = config.SPLIT_SEED) -> dict:
+    """De-duplicate, hold out the test-only categories and split the rest 70/15/15 stratified by category and label.
+
+    Writes the splits and split_info.json to data/splits/ and returns the split statistics."""
     df, stats = deduplicate(load_raw())
     heldout_mask = df["category"].isin(config.HELDOUT_CATEGORIES)
     heldout = df[heldout_mask]
@@ -88,6 +93,7 @@ def make_splits(seed: int = config.SPLIT_SEED) -> dict:
 
 
 def load_splits() -> dict[str, pd.DataFrame]:
+    """Load the train/val/test/held-out splits from data/splits/, creating them first if missing."""
     if not (config.SPLIT_DIR / "train.csv").exists():
         make_splits()
     out = {}

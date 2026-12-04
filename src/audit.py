@@ -31,6 +31,9 @@ EVAL_BATCH = 64  # batch size used when the final runs were scored (src/experime
 
 
 def padding_audit(splits) -> pd.DataFrame:
+    """Re-score each TextCNN checkpoint one review at a time (no padding) and compare with batched scoring.
+
+    Returns one row per checkpoint with F1 batched vs unpadded, the prediction flip rate and probability changes."""
     vocab, max_len = load_vocab()
     seqs = {s: [vocab.encode(t, max_len) for t in splits[s]["text"]] for s in ("val", "test", "heldout")}
     device = get_device()
@@ -64,6 +67,9 @@ def _norm(text: str) -> str:
 
 
 def neardup_audit(splits) -> tuple[pd.DataFrame, dict]:
+    """Find near-duplicate reviews shared across splits and measure their effect on F1.
+
+    Returns per-run F1 with and without the flagged test/held-out reviews, and a summary of the groups found."""
     for d in splits.values():
         d["norm"] = d["text"].map(_norm)
         d["pre20"] = d["norm"].map(lambda t: " ".join(t.split()[:20]) if len(t.split()) >= 20 else None)
@@ -89,6 +95,7 @@ def neardup_audit(splits) -> tuple[pd.DataFrame, dict]:
 
 
 def run_audit():
+    """Run both audits and save results/audit_padding.csv, audit_neardup.csv and audit_summary.json."""
     splits = load_splits()
     pad = padding_audit(splits)
     nd, nd_summary = neardup_audit(splits)

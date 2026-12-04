@@ -13,6 +13,7 @@ TOKEN_RE = re.compile(r"[a-z0-9]+(?:'[a-z]+)?|[^\sa-z0-9]")
 
 
 def tokenize(text: str) -> list[str]:
+    """Lower-case a review and split it into word and punctuation tokens."""
     return TOKEN_RE.findall(text.lower())
 
 
@@ -25,6 +26,7 @@ class Vocab:
         self.stoi = {w: i for i, w in enumerate(self.itos)}
 
     def build(self, texts) -> "Vocab":
+        """Add the most frequent training tokens (at least min_freq occurrences) to the vocabulary."""
         counts = Counter(tok for t in texts for tok in tokenize(t))
         for word, c in counts.most_common(self.max_size):
             if c < self.min_freq:
@@ -37,6 +39,7 @@ class Vocab:
         return len(self.itos)
 
     def encode(self, text: str, max_len: int) -> list[int]:
+        """Convert a review to token ids, truncated to max_len; unknown words map to UNK."""
         ids = [self.stoi.get(tok, UNK) for tok in tokenize(text)[:max_len]]
         return ids or [UNK]
 
@@ -82,6 +85,7 @@ class SequenceBatches:
 
 
 def build_tfidf(max_features: int = 20000) -> TfidfVectorizer:
+    """Return the TF-IDF vectoriser used by the baseline (unigrams and bigrams, sublinear TF)."""
     return TfidfVectorizer(ngram_range=(1, 2), max_features=max_features, min_df=2,
                            sublinear_tf=True, lowercase=True)
 

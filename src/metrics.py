@@ -7,6 +7,7 @@ from sklearn.metrics import (accuracy_score, confusion_matrix, f1_score, precisi
 
 
 def compute_metrics(y_true, prob, threshold: float = 0.5) -> dict:
+    """Compute accuracy, precision, recall, F1, ROC-AUC and the false-flag rate for the CG class at a threshold."""
     y_true = np.asarray(y_true)
     pred = (np.asarray(prob) >= threshold).astype(int)
     tn, fp, fn, tp = confusion_matrix(y_true, pred, labels=[0, 1]).ravel()

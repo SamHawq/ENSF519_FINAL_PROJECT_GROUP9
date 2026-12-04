@@ -23,6 +23,7 @@ from .metrics import compute_metrics
 
 @dataclass
 class TrainConfig:
+    """Training settings for one run (optimiser, learning rate, regularisation, epochs, schedule)."""
     optimizer: str = "adamw"      # "adamw" | "sgd"
     lr: float = 1e-3
     weight_decay: float = 1e-2
@@ -35,10 +36,12 @@ class TrainConfig:
     seed: int = 0
 
     def to_dict(self):
+        """Return the config as a plain dict for the run log."""
         return asdict(self)
 
 
 def set_seed(seed: int) -> None:
+    """Seed Python, NumPy and PyTorch (CPU and CUDA) random number generators."""
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
@@ -46,6 +49,7 @@ def set_seed(seed: int) -> None:
 
 
 def get_device() -> torch.device:
+    """Return the CUDA device if a GPU is available, otherwise the CPU."""
     return torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 
@@ -58,6 +62,7 @@ def amp_enabled(device: torch.device) -> bool:
 
 
 def make_optimizer(model: nn.Module, cfg: TrainConfig) -> torch.optim.Optimizer:
+    """Create the AdamW or momentum-SGD optimiser described by the config."""
     if cfg.optimizer == "adamw":
         return torch.optim.AdamW(model.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay)
     if cfg.optimizer == "sgd":
@@ -67,6 +72,7 @@ def make_optimizer(model: nn.Module, cfg: TrainConfig) -> torch.optim.Optimizer:
 
 
 def loss_fn(logits: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
+    """Cross-entropy for 2-class logits (TextCNN, DistilBERT) or binary cross-entropy for one logit (MLP)."""
     # (B,2) logits -> softmax cross-entropy (TextCNN); (B,) logit -> sigmoid BCE (MLP)
     if logits.dim() == 2:
         return F.cross_entropy(logits, y)
@@ -74,6 +80,7 @@ def loss_fn(logits: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
 
 
 def to_prob(logits: torch.Tensor) -> torch.Tensor:
+    """Convert model logits to the probability that each review is computer-generated."""
     if logits.dim() == 2:
         return logits.float().softmax(dim=1)[:, 1]
     return torch.sigmoid(logits.float())
@@ -96,6 +103,9 @@ def predict(model: nn.Module, batches, device) -> tuple[np.ndarray, np.ndarray, 
 
 
 def fit(model: nn.Module, train_batches, val_batches, cfg: TrainConfig, verbose: bool = True) -> dict:
+    """Train a model with early stopping on validation F1 and restore the best epoch's weights.
+
+    Returns the training history (per-epoch losses, validation F1, best epoch, training time)."""
     device = get_device()
     model.to(device)
     opt = make_optimizer(model, cfg)

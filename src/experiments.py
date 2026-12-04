@@ -51,6 +51,7 @@ class Data:
 
     @cached_property
     def splits(self) -> dict[str, pd.DataFrame]:
+        """The data splits, subsampled in --quick mode."""
         s = load_splits()
         if self.quick:  # small stratified-ish subsample for smoke tests
             s = {k: v.sample(n=min(len(v), 3000 if k == "train" else 800), random_state=0)
@@ -58,23 +59,28 @@ class Data:
         return s
 
     def labels(self, split):
+        """Return the 0/1 labels of a split as a NumPy array."""
         return self.splits[split]["y"].to_numpy()
 
     @cached_property
     def vocab(self) -> Vocab:
+        """TextCNN vocabulary built from the training split only."""
         return Vocab(min_freq=2, max_size=30000).build(self.splits["train"]["text"])
 
     @cached_property
     def sequences(self) -> dict[str, list[list[int]]]:
+        """Token-id sequences for TextCNN, one list per split."""
         return {k: [self.vocab.encode(t, CNN_MAX_LEN) for t in df["text"]] for k, df in self.splits.items()}
 
     @cached_property
     def truncation_rate(self) -> dict[str, float]:
+        """Fraction of reviews per split that are longer than the TextCNN length limit."""
         return {k: float(np.mean([len(tokenize(t)) > CNN_MAX_LEN for t in df["text"]]))
                 for k, df in self.splits.items()}
 
     @cached_property
     def tfidf(self):
+        """TF-IDF vectoriser fitted on the training split, and the transformed matrix for every split."""
         vec = build_tfidf(max_features=20000)
         X = {"train": vec.fit_transform(self.splits["train"]["text"])}  # fit on training data only
         for k in EVAL_SPLITS:
@@ -92,9 +98,11 @@ class Data:
 
     # batch iterables ---------------------------------------------------------------------------
     def cnn_batches(self, split, shuffle=False, seed=0):
+        """Padded token-id batches of a split for TextCNN."""
         return SequenceBatches(self.sequences[split], self.labels(split), CNN_BATCH, shuffle, seed=seed)
 
     def mlp_batches(self, split, shuffle=False, seed=0):
+        """Sparse TF-IDF batches of a split for the MLP."""
         return SparseBatches(self.tfidf[1][split], self.labels(split), MLP_BATCH, shuffle, seed=seed)
 
 
@@ -104,6 +112,7 @@ def _run_path(name):
 
 
 def load_run(name):
+    """Return the saved JSON record for a run name, or None if that run has not been done."""
     p = _run_path(name)
     return json.loads(p.read_text()) if p.exists() else None
 
@@ -252,10 +261,12 @@ class DistilBertClassifier(torch.nn.Module):
                 AutoConfig.from_pretrained(checkpoint, num_labels=2))
 
     def forward(self, x):
+        """Return (batch, 2) logits; padding tokens (id 0) are masked out of attention."""
         return self.m(input_ids=x, attention_mask=(x != 0).long()).logits
 
 
 def distilbert_tokenize(texts, max_len: int, tokenizer=None):
+    """Convert texts to DistilBERT WordPiece ids (truncated to max_len); returns (ids, tokenizer)."""
     from transformers import AutoTokenizer
     tok = tokenizer or AutoTokenizer.from_pretrained(DISTILBERT_CKPT)
     return tok(list(texts), truncation=True, max_length=max_len)["input_ids"], tok
@@ -279,6 +290,7 @@ def run_distilbert(data: Data, seed: int, lr: float = 2e-5, epochs: int = 2, max
     trunc = {k: float(np.mean([len(e) >= max_len for e in v])) for k, v in enc.items()}
 
     def batches(split, shuffle=False):
+        """Batches of WordPiece ids for one split (shuffled for training, length-sorted for evaluation)."""
         return SequenceBatches(enc[split], splits[split]["y"].to_numpy(), batch_size if shuffle else 64,
                                shuffle, seed=seed, sort_by_length=not shuffle)
 
@@ -348,6 +360,9 @@ def search_cnn_lr(data: Data, force=False) -> dict:
 
 
 def final_runs(data: Data, seeds=config.FINAL_SEEDS, force=False) -> list[dict]:
+    """Retrain the validation-selected MLP and TextCNN (AdamW and SGD) settings with each final seed.
+
+    Runs the searches first if no selection is saved. Returns the run records."""
     sel = _load_selection()
     if "mlp" not in sel:
         search_mlp(data)
