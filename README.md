@@ -8,18 +8,9 @@ moderators can check them. This repository implements the experiments in
 scratch, Model 2 is a fine-tuned DistilBERT, and the TF-IDF MLP is the baseline.** A prediction says
 where a review came from (human or GPT-2). It says nothing about whether the review is honest.
 
-The group report is `paper/ENSF519_Group9_Report.pdf`, built from the results by
-`python paper/build_paper.py`.
-
-## What to submit
-
-- **Group report dropbox:** upload `submission/group/ENSF519_Group9_Report.pdf` (a copy of
-  `paper/ENSF519_Group9_Report.pdf`) once for the group.
-- **Individual reflection dropbox:** each student uploads only their own PDF from
-  `submission/individual/`. Each reflection is one page and must match the contribution statement
-  (`paper/contribution_statement.md`).
-- **Code dropbox:** submit a link to this repository's final branch, or a ZIP containing the same
-  code, data and checkpoints. The TAs must be able to access it.
+The group report and individual reflections are submitted separately. Their sources and build scripts
+(`paper/`, `reflections/`) are in the GitHub repository,
+https://github.com/SamHawq/ENSF519_FINAL_PROJECT_GROUP9, and are not needed to reproduce the results.
 
 **Trained checkpoints** (678 MB) are too large for GitHub. Download them from
 https://drive.google.com/file/d/1rc8nqsXoe93s7igth448OM-vkpIFsqJD/view?usp=sharing and unzip so
@@ -60,9 +51,8 @@ src/experiments.py      searches, optimiser comparison, final multi-seed runs, c
 src/evaluate.py         re-scores saved checkpoints without training
 src/report.py           tables, figures, error analysis -> results/REPORT.md
 src/audit.py            post-hoc checks: TextCNN padding effect, cross-split near-duplicates
-reflections/            individual reflection sources (.md) and build_reflections.py (needs reportlab)
-paper/                  group report: report.md (text), report_style.css, contribution_statement.md,
-                        build_paper.py, PDF
+reflections/            reflection sources and build script (GitHub repository only)
+paper/                  group report source and build_paper.py (GitHub repository only)
 data/                   the dataset CSV (15 MB) and the exact splits used (data/splits/)
 checkpoints/            trained weights for all final runs, fitted vocabulary / TF-IDF vectoriser,
                         DistilBERT tokenizer (download link above; not in git)
@@ -109,7 +99,7 @@ python main.py all --force      # prepare -> MLP search -> CNN LR search -> 3-se
                                 #   (about 30 min on a GTX 1660 SUPER)
 python main.py distilbert       # 3-seed DistilBERT fine-tuning (~15 min per seed on that GPU, ~2 h on CPU)
 python main.py report           # tables + figures with all models
-python paper/build_paper.py     # rebuild the group report PDF from the results
+python paper/build_paper.py     # rebuild the group report PDF (GitHub repository only)
 python main.py all --quick      # ~3 min smoke test on a subsample (writes to results_quick/)
 ```
 
