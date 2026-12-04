@@ -184,7 +184,7 @@ The rest is genuinely weaker ranking on unseen categories. Scores of reviews fro
 strict.</p>
 <p><strong>Robustness checks</strong> (<code>python main.py audit</code>, Appendix). <em>Padding:</em> TextCNN max-pools over every position, padding
 included, and was scored in batches of 64, so a review's score can depend on its batch. Re-scoring each review alone
-(threshold re-tuned on validation scored the same way) flips 2.5–3.1% of predictions and gives F1
+(threshold re-tuned on validation scored the same way) flips 2.5–3.2% of predictions and gives F1
 94.2 in-domain and 90.7 held-out (Table I: 94.6, 91.3). Table I
 therefore flatters TextCNN by under one point; it still clearly beats the baseline and trails DistilBERT. <em>Near-duplicates:</em> 2 groups of reviews
 that differ only in case or punctuation span two splits (train–val and val–test; none train–test), and
@@ -258,7 +258,7 @@ with your problem statement: TextCNN (scratch) vs fine-tuned DistilBERT, with th
 <li><strong>Model consistency — done.</strong> The two compared models are now Model 1, TextCNN trained from scratch (§IV-A), and
   Model 2, fine-tuned DistilBERT (§IV-B); the TF-IDF MLP is reported as the baseline (§IV-C). Evidence: Table I,
   Fig. 1–2; code <code>src/experiments.py</code> (<code>run_cnn</code>, <code>run_distilbert</code>, <code>run_mlp</code>); per-run logs
-  <code>results/runs/final_*.json</code>; checkpoints in <code>checkpoints/</code>. The AdamW-vs-SGD comparison from the proposal is kept
+  <code>results/runs/final_*.json</code>; checkpoints in <code>checkpoints/</code> (download link in the README). The AdamW-vs-SGD comparison from the proposal is kept
   as an ablation of Model 1.</li>
 <li><strong>Held-out category test — kept and extended.</strong> Two categories are never seen in training (§III), and we added an
   analysis of why performance drops there (threshold shift, §V) and per-category F1 (Fig. 2).</li>

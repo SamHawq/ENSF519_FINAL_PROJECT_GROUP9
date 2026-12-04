@@ -247,7 +247,7 @@ with your problem statement: TextCNN (scratch) vs fine-tuned DistilBERT, with th
 - **Model consistency — done.** The two compared models are now Model 1, TextCNN trained from scratch (§IV-A), and
   Model 2, fine-tuned DistilBERT (§IV-B); the TF-IDF MLP is reported as the baseline (§IV-C). Evidence: Table I,
   Fig. 1–2; code `src/experiments.py` (`run_cnn`, `run_distilbert`, `run_mlp`); per-run logs
-  `results/runs/final_*.json`; checkpoints in `checkpoints/`. The AdamW-vs-SGD comparison from the proposal is kept
+  `results/runs/final_*.json`; checkpoints in `checkpoints/` (download link in the README). The AdamW-vs-SGD comparison from the proposal is kept
   as an ablation of Model 1.
 - **Held-out category test — kept and extended.** Two categories are never seen in training (§III), and we added an
   analysis of why performance drops there (threshold shift, §V) and per-category F1 (Fig. 2).

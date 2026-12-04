@@ -1,4 +1,4 @@
-# Versions used to produce the reported results (Python 3.12.8, CPU).
+# Versions used to produce the reported results (Python 3.12.8; trained on a CUDA GPU in fp32).
 torch==2.14.0
 numpy==1.26.4
 pandas==2.2.3

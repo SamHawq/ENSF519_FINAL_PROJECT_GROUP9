@@ -145,8 +145,9 @@ def audit_keys(v: dict) -> None:
             for s, sk in (("test", "test"), ("heldout", "ho")):
                 v[f"{k}_{sk}_f1_unpad"] = pct(p[f"{s}_f1_unpadded"].mean())
                 v[f"{k}_{sk}_flip"] = pct(p[f"{s}_flip_rate"].mean())
-        v["pad_flip_range"] = (f"{pct(pad[['test_flip_rate', 'heldout_flip_rate']].mean().min())}–"
-                               f"{pct(pad[['test_flip_rate', 'heldout_flip_rate']].mean().max())}")
+        # Range over the per-optimizer means, so it matches the figures listed in the appendix.
+        flips = pad.groupby("model_type")[["test_flip_rate", "heldout_flip_rate"]].mean().to_numpy()
+        v["pad_flip_range"] = f"{pct(flips.min())}–{pct(flips.max())}"
     if nd_csv.exists():
         nd = pd.read_csv(nd_csv)
         summ = json.loads((config.RESULTS_DIR / "audit_summary.json").read_text())["neardup"]
